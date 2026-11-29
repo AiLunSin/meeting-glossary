@@ -167,6 +167,8 @@ function Get-ExpectedHash {
 }
 
 # 安装完成后从卸载项里找安装位置，找不到再退回默认目录。
+# 注意：卸载项的 InstallLocation 可能是带引号的旧值，也可能指向已经不存在的位置，
+# 所以统一去引号、用 Combine 拼路径，单条坏数据不能把整个脚本带崩。
 function Find-InstalledExe {
     $exeName = 'meeting-copilot-desktop.exe'
     $roots = @()
@@ -179,10 +181,9 @@ function Find-InstalledExe {
         $entries = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue |
             Where-Object { $_.DisplayName -like '*Meeting*Copilot*' }
         foreach ($entry in $entries) {
-            if ($entry.InstallLocation) {
-                $candidate = Join-Path $entry.InstallLocation $exeName
-                if (Test-Path -LiteralPath $candidate) { return $candidate }
-                $roots += $entry.InstallLocation
+            $location = "$($entry.InstallLocation)".Trim().Trim('"')
+            if (-not [string]::IsNullOrWhiteSpace($location)) {
+                $roots += $location
             }
         }
     }
@@ -193,15 +194,27 @@ function Find-InstalledExe {
     $roots += (Join-Path $env:ProgramFiles 'Meeting Copilot')
 
     foreach ($root in $roots) {
-        if (-not $root) { continue }
-        $candidate = Join-Path $root $exeName
+        if ([string]::IsNullOrWhiteSpace($root)) { continue }
+        try {
+            $candidate = [System.IO.Path]::Combine($root, $exeName)
+        }
+        catch {
+            continue
+        }
         if (Test-Path -LiteralPath $candidate) { return $candidate }
     }
     return $null
 }
 
+# 默认装到当前用户的标准位置。这里显式给出 /D，是为了不被卸载项里残留的旧
+# InstallLocation 带偏——曾经有个值带引号、还指向项目的 .tmp 测试目录，
+# 安装器照着那个值把包装进了临时目录。
+if (-not $InstallDir) {
+    $InstallDir = Join-Path $env:LOCALAPPDATA 'Meeting Copilot'
+}
+
 Write-Host '会议副驾安装脚本' -ForegroundColor Green
-Write-Host "版本 v$Version / 变体 $Variant / 目标 $(if ($InstallDir) { $InstallDir } else { '默认位置' })"
+Write-Host "版本 v$Version / 变体 $Variant / 目标 $InstallDir"
 
 if (-not [Environment]::Is64BitOperatingSystem) {
     throw '这个安装包只有 64 位版本，当前系统不是 64 位。'
@@ -212,7 +225,7 @@ if ($existing) {
     $existingVersion = (Get-Item -LiteralPath $existing).VersionInfo.ProductVersion
     Write-Host ''
     Write-Host "   检测到已有安装：$existing（$existingVersion）" -ForegroundColor Yellow
-    Write-Host '   装同一个目录会覆盖旧版本，设置和卡片库不受影响。' -ForegroundColor Yellow
+    Write-Host "   这次装到：$InstallDir；旧的那份建议装完手动卸载，免得两份并存。" -ForegroundColor Yellow
 }
 
 # ---------- 1. 准备安装包 ----------
@@ -339,9 +352,17 @@ if ($code -ne 0) {
 
 # ---------- 4. 确认结果 ----------
 Write-Step '确认安装结果'
-$exe = Find-InstalledExe
+# 这一步只是核对，出任何岔子都不该让整个安装看起来像失败。
+try {
+    $exe = Find-InstalledExe
+}
+catch {
+    $exe = $null
+    Write-Warning "找安装位置时出错：$($_.Exception.Message)"
+}
+
 if (-not $exe) {
-    Write-Warning '安装程序返回成功，但没找到主程序。可能装到了非默认目录，重启应用列表里应该能看到。'
+    Write-Warning "安装程序返回成功，但没在预期位置找到主程序。可以直接看：$InstallDir"
 }
 else {
     $version = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
