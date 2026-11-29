@@ -3413,3 +3413,60 @@ NSIS 里 `Abort` 会让安装器以 2 退出。Tauri 的安装器在 `.onInit` �
 - 工作目录里的 `.tmp` 由工具沙箱创建，**目录和里面新生成的文件都会继承低完整性**。从这里跑任何安装器都会降权失败，不是本项目特有
 - 对照实验的价值再验证一次：**同一二进制换目录就变结果**，比任何推理都快地排除了「包的 bug」
 - 脚本对「用户给的本地路径」不能假设它可用：先看完整性标签，再决定要不要挪个地方
+
+## §75 v0.1.6：纪要转 Word 脚本随安装包分发（2026-11-29 19:45 ~ 20:25）
+
+§72.5 记的缺口——`minutes-to-docx.py` 只在仓库里，装了应用却没有源码的机器用不上——由本节关闭。
+
+### §75.1 改动
+
+| 文件 | 改动 |
+|---|---|
+| `app/src-tauri/tauri.conf.json` | `resources` 增加 `../../scripts/minutes-to-docx.py` → `scripts/minutes-to-docx.py` |
+| `app/src-tauri/tauri.asr-full.conf.json` | 同上（full 的 `resources` 是**覆盖**语义，不写就会丢） |
+| 12 个清单文件 | 版本号到 0.1.6 |
+
+版本号范围同 §70.4：6 个 TOML（含 11 条 path 依赖的版本约束）、`tauri.conf.json`、`package.json` 与 lock 两处、`Cargo.lock` 六个工作区包。`Cargo.lock` 里剩下的 `0.1.5` 只有 `http-body-util` 一条外部包，不动。
+
+### §75.2 本地验证
+
+`cargo build --release` 后 `target/release/scripts/minutes-to-docx.py` 出现在产物目录（11,892 B），说明 `tauri-build` 认了 `..` 这种跨目录的相对路径。用安装目录里的内嵌解释器跑一次转换：20 段落 / 1 张表、任务行渲染成 `☐`/`☑`、首段是标题且 frontmatter 没泄漏。
+
+### §75.3 发布
+
+| 项 | 值 |
+|---|---|
+| tag | `v0.1.6` → `b0cdc6c` |
+| 构建 | run 46259189529，plan / lite / full / publish 全 success |
+| full | 63,444,922 B，`17c8c0c6…` |
+| lite | 5,174,613 B，`12739f7b…` |
+
+旧资产未动：`v0.1.5`、`v0.1.4`、`v0.1.3` 与两个插件包都在。
+
+### §75.4 下载后的包实测
+
+full 包下载受网络限制（`github.com` 侧 16 KB/s，重试与续传都停在 21.7 MB），改用 lite 包做落位验证——两者的 `scripts/` 来自同一份基础配置。
+
+| 步骤 | 结果 |
+|---|---|
+| 下载 lite | 5,174,613 B，SHA256 `12739f7b…`，与 `SHA256SUMS.txt` 一致 |
+| 备份 asr | `python/` 576 文件 + 模型 14 文件，共 144.8 MB 移到临时目录 |
+| 静默安装 | 返回 0，2.6 秒（先自动卸掉 0.1.5） |
+| **脚本落位** | `scripts/minutes-to-docx.py` 存在，**11,589 B** |
+| 包内脚本与仓库版的字节差 | 303 B，正好是行尾差异：仓库工作区是 CRLF（11,892），CI 检出与打包用 LF。功能无差别 |
+| 实跑转换 | 用安装目录的内嵌解释器转样例：20 段落 / 1 张表 / `☐`·`☑` / 无 frontmatter 泄漏 |
+| 恢复 asr | 591 文件、144.8 MB，`python.exe` 与模型 `am/` 均在位 |
+| 版本 | exe 与注册表都是 0.1.6 |
+| 桥 | `appVersion=0.1.6`；五个端点全 200；无令牌 401、带 `Origin` 403 |
+
+**没做到的**：full 包没有完整下载并实测安装。依据是 CI 的 `smoke install` 对 full 断言过 `asr/python/python.exe` 与模型目录（run 全绿），且 full 的 `resources` 已经在两处都加了同一条，lite 的落位实测证明这条映射生效。
+
+### §75.5 兼容
+
+桌面端产品代码与 0.1.5 完全一致（`git diff v0.1.5 HEAD -- '*.rs'` 为空），插件没动（仍是 0.3.1）。所以从 0.1.5 覆盖安装即可，卡片库与设置不受影响。
+
+### §75.6 教训
+
+- Tauri 的 `resources` 在**变体配置里是覆盖语义**，不是合并。基础配置加了资源，full 那份必须再写一遍，否则 full 包会丢掉
+- 仓库工作区的 CRLF 与 CI 检出的 LF 会让同一个脚本在包里小 303 B，比对大小时别当成文件被截断
+- `gh release download` 在仓库外运行要显式 `-R <owner>/<repo>`，否则报 `no git remotes found`
