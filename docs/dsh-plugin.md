@@ -34,7 +34,7 @@ plugins/meeting-copilot-dsh/
 
 插件单独出包，不跟桌面安装包走同一条流水线。Release [`dsh-plugin-v0.3.0`](https://github.com/AiLunSin/meeting-glossary/releases/tag/dsh-plugin-v0.3.0) 里的 `meeting-copilot-dsh-0.3.0.zip` 解压即插件目录（顶层 `meeting-copilot-dsh/`），按 `package.json` 的 `files` 白名单打包，`test/` 不进包；装法见插件自己的 README。
 
-版本得配套：`v0.1.3` 及更早的桌面安装包没有 `plugin_bridge`，插件装了也连不上，要么用源码构建桌面端，要么等下一个含桥的安装包。
+版本得配套：`v0.1.4` 起的桌面包才带 `plugin_bridge`。`v0.1.3` 及更早的安装包没有，插件装了连不上，要么升级到 `v0.1.4`，要么从源码构建。
 
 ## 启动与发现
 
@@ -54,7 +54,7 @@ plugins/meeting-copilot-dsh/
   "port": 51234,
   "token": "…64 位十六进制…",
   "pid": 12345,
-  "appVersion": "0.1.3",
+  "appVersion": "0.1.4",
   "startedAtMs": 1760000000000
 }
 ```
