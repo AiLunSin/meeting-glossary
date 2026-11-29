@@ -118,6 +118,8 @@ cargo build -p meeting-copilot-desktop --features llm-https
 
 桥只开在 `127.0.0.1` 的临时端口上，令牌每次启动重新生成、写进应用配置目录，正常退出时删除。带 `Origin` 的请求一律拒绝，请求体最多 64 KiB。插件自己只连本机回环；但工具结果会进入 DSH 会话，发送给 DSH 配置的模型并写入会话记录，这部分不受会议副驾的模型/检索 Key 控制。端点清单、内容去向和验证记录见 [docs/dsh-plugin.md](docs/dsh-plugin.md)。
 
+**安装**：Release 里的 `meeting-copilot-dsh-0.3.0.zip` 解压后就是插件目录，在 DSH 的 Plugins 里选 Add plugin 指向它；也可以直接用仓库里的 `plugins/meeting-copilot-dsh/`。注意 `v0.1.3` 及更早的安装包还没有插件桥，装了插件也连不上，得用源码构建桌面端或等下一个安装包。
+
 机器上没有图形界面时，可以让应用只跑运行态和插件桥：
 
 ```powershell

@@ -30,6 +30,12 @@ plugins/meeting-copilot-dsh/
 
 插件不额外安装 DSH 宿主包，也不带 Rust 二进制；浏览器半侧通过宿主提供的 sidebar slot 注入。Rust 侧只多了 `plugin_bridge` 一个模块。
 
+## 分发
+
+插件单独出包，不跟桌面安装包走同一条流水线。Release [`dsh-plugin-v0.3.0`](https://github.com/AiLunSin/meeting-glossary/releases/tag/dsh-plugin-v0.3.0) 里的 `meeting-copilot-dsh-0.3.0.zip` 解压即插件目录（顶层 `meeting-copilot-dsh/`），按 `package.json` 的 `files` 白名单打包，`test/` 不进包；装法见插件自己的 README。
+
+版本得配套：`v0.1.3` 及更早的桌面安装包没有 `plugin_bridge`，插件装了也连不上，要么用源码构建桌面端，要么等下一个含桥的安装包。
+
 ## 启动与发现
 
 1. 应用启动完成时（`setup` 末尾）在 `127.0.0.1:0` 上开一个临时端口。

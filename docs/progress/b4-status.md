@@ -2967,3 +2967,22 @@ capture.chunks=400 audio=4.0s stable=1
 - `meeting_lookup`、`meeting_web_search`、`meeting_assist` 的成功路径没在真实网络上跑（会消耗用户自己的模型 Key 与检索额度），由 Rust 单测与假桥兜着。
 - 没有真实会议样本参与，`meeting_transcript` 只验到「空转写提示」与开始/停止的状态流转。
 - 已发布的 `v0.1.3` 安装包**不含** `plugin_bridge`，DSH 插件连不上；插件要用得装新版本包（见 §66）。
+
+## §66 DSH 插件包 0.3.0 发布（2026-11-29）
+
+插件在这里是独立分发的，跟桌面安装包不走同一条流水线，所以单开一个 Release，不占用 `v*` 的 tag 空间（`release.yml` 的触发条件是 `tags: ["v*"]`，`dsh-plugin-v0.3.0` 不会触发构建）。
+
+| 项 | 值 |
+|---|---|
+| Release | `dsh-plugin-v0.3.0`，`draft=false`，target `main` |
+| 资产 | `meeting-copilot-dsh-0.3.0.zip`，17,907 B，1 个 |
+| SHA256 | `995b036f401742287a5acbf588ab98dc60b3183b8e79a47e10079d8c2c20db6a` |
+| 指向提交 | `60552aa`（§65 文档收口后的 HEAD） |
+
+**包内容**：`package.json`、`index.js`、`client.js`、`cordis.patch.yml`、`locale/{zh,en}.json`、`icon.svg`、`README.md`，顶层目录 `meeting-copilot-dsh/`，按 `package.json` 的 `files` 白名单打，`test/` 不进包。
+
+**旧包未动**：发布后 API 复核，`v0.1.3` 与 `v0.1.2` 仍是各 3 个资产、`draft=false`，`uploaded` 状态；这次操作只新增，没有改动或删除任何既有 Release 与资产。
+
+**前提写在正文里**：`v0.1.3` 及更早的安装包没有 `plugin_bridge`，装了这个 zip 也连不上桌面端，得先用源码构建（`cargo build -p meeting-copilot-desktop --features llm-https`）或等下一个含桥的安装包。这一段同时写在 Release 正文与 `docs/dsh-plugin.md`。
+
+**网络注记**：本机 `github.com` 直连不通（`git push` 报 `CONNECT tunnel failed, response 502` / `schannel: server closed abruptly`），`api.github.com` 正常。`git push` 改 `-c http.sslBackend=openssl` 后可推（本轮 main 推送成功）；tag 推送反复失败，改用 `gh release create --target main` 走 API 建 tag 与 Release，一次成功。以后本机推送失败先看这两条。
