@@ -164,8 +164,19 @@ mod win {
 mod windows_tests {
     use super::WindowsCredentialStore;
     use meeting_copilot_application::settings::{SecretBytes, SecureStore};
+    use std::sync::{Mutex, MutexGuard};
 
     const TEST_TARGET: &str = "meeting-copilot/test/secure-store";
+
+    /// 三个用例共用同一个凭据目标，cargo 默认多线程跑，不串行化会互删刚写的值
+    /// （2026-11-29 CI 上 `secure_store_roundtrip_uses_fixed_target` 因此假红）。
+    static SERIAL: Mutex<()> = Mutex::new(());
+
+    fn serial() -> MutexGuard<'static, ()> {
+        SERIAL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 
     fn clean_store() -> WindowsCredentialStore {
         let store = WindowsCredentialStore::with_target(TEST_TARGET);
@@ -175,6 +186,7 @@ mod windows_tests {
 
     #[test]
     fn secure_store_roundtrip_uses_fixed_target() {
+        let _guard = serial();
         let store = clean_store();
         store
             .write(&SecretBytes::new(b"test-key-roundtrip".to_vec()))
@@ -187,6 +199,7 @@ mod windows_tests {
 
     #[test]
     fn secure_store_write_is_idempotent() {
+        let _guard = serial();
         let store = clean_store();
         store
             .write(&SecretBytes::new(b"test-key-idempotent".to_vec()))
@@ -201,6 +214,7 @@ mod windows_tests {
 
     #[test]
     fn secure_store_delete_is_idempotent() {
+        let _guard = serial();
         let store = clean_store();
         store.delete().expect("first delete");
         store.delete().expect("second delete");
