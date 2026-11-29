@@ -2,7 +2,10 @@
 """把会议纪要的 Markdown 转成 .docx，只用标准库。
 
 用法：
-    python scripts/minutes-to-docx.py <输入.md> [输出.docx]
+    minutes-to-docx.py <输入.md> [输出.docx]
+
+    <输入.md> 要换成真实的文件路径；路径带空格必须用引号括起来。
+    别把「会议纪要.md」当成固定写法照抄——那只是占位符，照抄会报找不到文件。
 
 不依赖 python-docx：docx 就是一个 zip 包，这里直接拼 OOXML。
 支持的语法只覆盖纪要会用到的那些，不做通用 Markdown 转换：
@@ -18,6 +21,7 @@
 刻意不支持图片、脚注、嵌套表格——纪要里用不到，实现越简单越不容易出错。
 """
 
+import os
 import re
 import sys
 import zipfile
@@ -284,8 +288,33 @@ def main(argv):
     source = argv[1]
     target = argv[2] if len(argv) > 2 else re.sub(r'\.(md|markdown)$', '', source, flags=re.I) + '.docx'
 
-    with open(source, encoding='utf-8') as handle:
-        markdown = handle.read()
+    # 路径写错是最常见的失败。用法示例里的「会议纪要.md」只是占位符，
+    # 照抄过来就会在下面撞 FileNotFoundError，抛原始 traceback 对使用者没有意义。
+    if not os.path.exists(source):
+        print(f'找不到输入的 Markdown：{source}')
+        print('')
+        print('  检查路径是否写对。路径里有空格就必须加引号，例如：')
+        print('    minutes-to-docx.py "C:\\Users\\我\\Documents\\会议纪要\\周会.md" 周会.docx')
+        print('')
+        print('  只写文件名时，脚本是在「当前目录」找它，不是在脚本所在目录找。')
+        return 2
+    if os.path.isdir(source):
+        print(f'这是个目录，不是 .md 文件：{source}')
+        return 2
+
+    target_dir = os.path.dirname(os.path.abspath(target))
+    if not os.path.isdir(target_dir):
+        print(f'输出目录不存在：{target_dir}')
+        print('  先建好这个目录，或者把输出路径改到已有的目录下。')
+        return 2
+
+    try:
+        with open(source, encoding='utf-8') as handle:
+            markdown = handle.read()
+    except UnicodeDecodeError:
+        print(f'这个文件不是 UTF-8 编码，读不了：{source}')
+        print('  在 Obsidian 或编辑器里另存为 UTF-8 再试。')
+        return 2
 
     document = build_document(convert(markdown))
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
