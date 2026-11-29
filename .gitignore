@@ -23,3 +23,6 @@ app/src-tauri/asr/vosk-model-small-cn-0.22/
 # 本机 MSVC 编译环境配置（CRATE_CC_NO_DEFAULTS/CFLAGS/libshim，仅本机生效，不入库）
 .cargo/
 app/src-tauri/asr/python/
+# 跑 py_compile 会在 scripts/ 下留字节码，不入库
+__pycache__/
+*.pyc
