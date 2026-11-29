@@ -127,6 +127,8 @@ plugins/meeting-copilot-dsh/
 
 输出只留模型要用的字段（这些字段会进入 DSH 会话）：卡片压成 `{id,title,conclusion,confidence,clickable,badgeCount}`，详情保留引用和对齐状态，转写按时间正序。
 
+拿这些工具做会后纪要的流程、骨架和三条硬约束（200 句上限、转写无说话人、内容会离开本机）见 [meeting-minutes.md](meeting-minutes.md)。
+
 ## 无窗口模式
 
 `MEETING_COPILOT_HEADLESS=1` 时清掉窗口配置，只留运行态和插件桥，自动化验收或后台常驻用。正常启动还是原来的单窗口应用。
