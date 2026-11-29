@@ -3092,9 +3092,9 @@ message: "请求的资源在使用中。" })
 
 | 请求 | 结果 |
 |---|---|
-| 带 `Authorization: Bearer <token>` | 200，`{"appVersion":"0.1.4","asr":{...},"cards":1,"nowMs":…,"pid":…,"privacy":{...},"protocol":1,"startedAtMs":…}` —— 不含转写原文，符合 §65.2 的口径 |
+| 带令牌（`Authorization` 头） | 200，`{"appVersion":"0.1.4","asr":{...},"cards":1,"nowMs":…,"pid":…,"privacy":{...},"protocol":1,"startedAtMs":…}` —— 不含转写原文，符合 §65.2 的口径 |
 | 不带令牌 | 401 |
-| 带 `Origin: http://evil.example` | 403 |
+| 带 `Origin` 头（任意外部来源） | 403 |
 
 进程健在时端口可连、描述符每次启动重新生成；正常退出会删描述符（本次验证是超时强杀，故残留一份，已手动删除）。
 
@@ -3116,7 +3116,7 @@ message: "请求的资源在使用中。" })
 ### §69.1 定位
 
 - 桥侧没问题：直接按客户端真实载荷打桥，`GET /v1/settings` 200、`POST /v1/settings/llm` 200、`POST /v1/settings/search` 200（载荷 `{provider,key,auto,hourlyLimit,keyBocha,keyTavily}`，对应 `SearchConfigInputDto`）
-- DSH 宿主侧分叉：`GET http://127.0.0.1:50579/meeting-copilot/tools` 返回 200 `{"enabled":true}`，同端口的 `/meeting-copilot/settings` 返回 **404 且响应体为空**
+- DSH 宿主侧分叉：`GET 127.0.0.1:50579` 的 `/meeting-copilot/tools` 返回 200 `{"enabled":true}`，同端口的 `/meeting-copilot/settings` 返回 **404 且响应体为空**
 - 404 体为空说明不是我们的路由回的（我们的 4xx 都带 `{error}` 或 `{code,message}`）
 - **根因看时间戳就对上了**：DSH 主进程启动于 `14:20:21`，引入 `installSettingsRoute` 的提交 `cdcb583` 是 `15:13:26`。宿主那半侧（`index.js`）只在 DSH 启动时 require 一次；客户端那半侧（`client.js`）页面重载就会重新取。所以界面是新的（有齿轮），路由表是旧的（没有设置路由），旧版只有 `/meeting-copilot/tools`
 - 旁证：`.dsh/meeting-copilot/tools.json` 的 `LastWriteTime=17:46:57`，说明开关那条老路由从界面调用是通的
@@ -3130,4 +3130,4 @@ message: "请求的资源在使用中。" })
 ### §69.3 教训
 
 - 改 `plugins/meeting-copilot-dsh/index.js`（宿主侧）后必须重启 DSH 才生效；只改 `client.js` 刷新页面就够。两者不要混着推断
-- 判断「路由存在与否」不要看界面表现，直接 `curl -H "x-meeting-copilot: 1" http://127.0.0.1:<DSH端口>/meeting-copilot/<path>`；DSH 端口从 `Get-NetTCPConnection -OwningProcess <DeepSeek Harness PID>` 拿
+- 判断「路由存在与否」不要看界面表现，直接 `curl -H "x-meeting-copilot: 1" 127.0.0.1:<DSH端口>/meeting-copilot/<path>`；DSH 端口从 `Get-NetTCPConnection -OwningProcess <DeepSeek Harness PID>` 拿
