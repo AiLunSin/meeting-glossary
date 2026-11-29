@@ -2966,7 +2966,7 @@ capture.chunks=400 audio=4.0s stable=1
 - 开关与设置弹窗的**真实 DSH 渲染**没看过：环境里没有浏览器控制，只验了注册参数、宿主路由与 React 静态渲染结构。这条保持未验证。
 - `meeting_lookup`、`meeting_web_search`、`meeting_assist` 的成功路径没在真实网络上跑（会消耗用户自己的模型 Key 与检索额度），由 Rust 单测与假桥兜着。
 - 没有真实会议样本参与，`meeting_transcript` 只验到「空转写提示」与开始/停止的状态流转。
-- 已发布的 `v0.1.3` 安装包**不含** `plugin_bridge`，DSH 插件连不上；插件要用得装新版本包（见 §66）。
+- 已发布的 `v0.1.3` 安装包**不含** `plugin_bridge`，DSH 插件连不上；插件要用得装新版本包（见 §66、§67）。
 
 ## §66 DSH 插件包 0.3.0 发布（2026-11-29）
 
@@ -2986,3 +2986,59 @@ capture.chunks=400 audio=4.0s stable=1
 **前提写在正文里**：`v0.1.3` 及更早的安装包没有 `plugin_bridge`，装了这个 zip 也连不上桌面端，得先用源码构建（`cargo build -p meeting-copilot-desktop --features llm-https`）或等下一个含桥的安装包。这一段同时写在 Release 正文与 `docs/dsh-plugin.md`。
 
 **网络注记**：本机 `github.com` 直连不通（`git push` 报 `CONNECT tunnel failed, response 502` / `schannel: server closed abruptly`），`api.github.com` 正常。`git push` 改 `-c http.sslBackend=openssl` 后可推（本轮 main 推送成功）；tag 推送反复失败，改用 `gh release create --target main` 走 API 建 tag 与 Release，一次成功。以后本机推送失败先看这两条。
+
+## §67 v0.1.4 发布：安装包带上插件桥（2026-11-29 15:35）
+
+§65.4 与 §66 留的那个口子——`v0.1.3` 安装包不含 `plugin_bridge`，插件装了连不上——由这一版补上。发版动因是插件，桌面界面本身没改。
+
+### §67.1 版本号同步
+
+按 §64.1 的位置清单，从 `0.1.3` 提到 `0.1.4`：
+
+| 位置 | 处数 |
+|---|---|
+| `Cargo.toml` `[workspace.package] version` | 1 |
+| `app/src-tauri/Cargo.toml` 内部 path 依赖 | 5 |
+| `crates/{application,infrastructure,platform-win,ui-bridge}` | 1 / 2 / 2 / 2 |
+| `app/src-tauri/tauri.conf.json` | 1 |
+| `app/package.json` + `app/package-lock.json` | 1 + 2（`npm version`，只动顶层两条） |
+| `Cargo.lock` 工作区六条 | 6 |
+
+校验：`cargo metadata --no-deps` 六层包全部 `0.1.4`；`cargo check -p meeting-copilot-desktop --features llm-https` rc=0；toml/json 内 `0.1.3` 残留 0 处（`docs/` 里的历史记录不算）。
+
+### §67.2 发布
+
+| 项 | 值 |
+|---|---|
+| tag | `v0.1.4` → `19ac7fd` |
+| run | **46237902988**，`plan` / `windows (lite)` / `windows (full)` / `publish draft release` 全部 `success` |
+| `MeetingCopilot-0.1.4-full-x64-setup.exe` | 63,464,314 B（60.52 MiB），SHA256 `7831aee2ebd2f810…` |
+| `MeetingCopilot-0.1.4-lite-x64-setup.exe` | 5,167,588 B（4.93 MiB），SHA256 `f95c5f9eac063b33…` |
+| `SHA256SUMS.txt` | 212 B |
+| 状态 | `draft=false`，`published_at` 2026-11-29T07:35:13Z（本地 15:35） |
+
+Release 正文最前面加了「本版说明」：这版加插件桥，想用 DSH 插件必须装这版；不用插件的话功能与 `v0.1.3` 一致，不必特意升级。下载表、安装说明、系统要求保持工作流模板原样。
+
+### §67.3 桥确实在这个包里
+
+安装包是 NSIS 压缩体，直接搜字符串搜不到（连 `meeting-copilot-desktop` 都是 0 命中），所以改查构建链：
+
+- `git show v0.1.4:app/src-tauri/src/main.rs` 含 `mod plugin_bridge;`、`MEETING_COPILOT_HEADLESS` 判断、`plugin_bridge::start` / `plugin_bridge::stop`
+- CI run 46237902988 的 `head_sha` = `19ac7fd`，正是 tag 指向的提交
+- `release.yml` 按 `inputs.tag || github.ref` 检出，push tag 时检出的就是 `v0.1.4`
+
+结论：这版安装包带桥。`v0.1.3` 及更早不带，口径不变。
+
+### §67.4 顺带修掉一处 CI 假红
+
+`b5d7408` 的 run 46237508304 里 `rust (x86_64-pc-windows-msvc)` 失败，连带 `feature-coverage` 报 `llm-https: missing platform=x86_64-pc-windows-msvc`（前一个 job 没产出覆盖率文件）。
+
+失败用例是 `secure_store::windows_tests::secure_store_roundtrip_uses_fixed_target`，panic 在 `read().expect("present")`。根因不是凭据管理器，是三个用例共用同一个目标 `meeting-copilot/test/secure-store`：cargo 默认多线程跑，`secure_store_delete_is_idempotent` 把别的用例刚写进去的值删了。本机之前没撞上只是时序侥幸。
+
+修法：`windows_tests` 里加进程内 `static SERIAL: Mutex<()>`，三个用例开头各拿一次锁，出错时把 poison 取回继续。本地连跑 5 次，`30 passed / 0 failed`。提交 `a2398bb`。
+
+### §67.5 未做
+
+- **没有本机安装实测**：`Start-Process -ArgumentList "/S","/D=<目录>"` 返回 `exit=2`，静默安装被拦，没继续折腾；改用 §67.3 的构建链核对。真机安装留给用户点一次确认。
+- 精简版没有转写链路（要自备 Python + vosk），插件桥与转写无关，桥的行为同 §65.3 的结论。
+- 发版没有触发新的 `#[ignore]` 或 IPC 命令面变化：`generate_handler!` 仍是 31 项，桥走 HTTP 不走 IPC。
