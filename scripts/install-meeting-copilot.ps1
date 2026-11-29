@@ -3,7 +3,7 @@
     下载并静默安装会议副驾（Meeting Copilot）Windows 安装包。
 
 .DESCRIPTION
-    默认安装 v0.1.4 完整版（自带识别模型与内嵌 Python，装完即可转写）。
+    默认安装 v0.1.5 完整版（自带识别模型与内嵌 Python，装完即可转写）。
     下载后会用 Release 里的 SHA256SUMS.txt 校验，校验不过直接中止，不安装。
 
 .PARAMETER Variant
@@ -11,7 +11,7 @@
     lite = 精简版（约 5 MB，转写要自备 Python 3 + vosk + 模型）
 
 .PARAMETER Version
-    要装的版本号，默认 0.1.4。
+    要装的版本号，默认 0.1.5。
 
 .PARAMETER InstallDir
     安装目录。不填就用安装包默认位置（当前用户的 LocalAppData）。
@@ -25,7 +25,7 @@
 
 .EXAMPLE
     .\install-meeting-copilot.ps1
-    装 v0.1.4 完整版到默认位置。
+    装 v0.1.5 完整版到默认位置。
 
 .EXAMPLE
     .\install-meeting-copilot.ps1 -Variant lite
@@ -36,7 +36,7 @@
     指定安装目录。
 
 .EXAMPLE
-    .\install-meeting-copilot.ps1 -SetupPath 'D:\下载\MeetingCopilot-0.1.4-full-x64-setup.exe'
+    .\install-meeting-copilot.ps1 -SetupPath 'D:\下载\MeetingCopilot-0.1.5-full-x64-setup.exe'
     装本地已有的安装包。
 #>
 #Requires -Version 5.1
@@ -45,7 +45,7 @@ param(
     [ValidateSet('full', 'lite')]
     [string]$Variant = 'full',
 
-    [string]$Version = '0.1.4',
+    [string]$Version = '0.1.5',
 
     [string]$InstallDir,
 
@@ -206,13 +206,38 @@ function Find-InstalledExe {
     return $null
 }
 
+# 找旧版本的卸载器。静默安装返回 2 时要用它把旧版清掉再装。
+# UninstallString 是带引号的完整命令（如 "C:\...\uninstall.exe"），只取路径部分。
+function Find-Uninstaller {
+    $uninstallKeys = @(
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    )
+    foreach ($key in $uninstallKeys) {
+        $entries = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -like '*Meeting*Copilot*' }
+        foreach ($entry in $entries) {
+            $cmd = "$($entry.UninstallString)".Trim()
+            if ([string]::IsNullOrWhiteSpace($cmd)) { continue }
+            if ($cmd.StartsWith('"')) {
+                $close = $cmd.IndexOf('"', 1)
+                if ($close -gt 0) { $cmd = $cmd.Substring(1, $close - 1) }
+            }
+            else {
+                $cmd = ($cmd -split '\s+')[0]
+            }
+            if (Test-Path -LiteralPath $cmd) { return $cmd }
+        }
+    }
+    return $null
+}
+
 # 默认装到当前用户的标准位置。这里显式给出 /D，是为了不被卸载项里残留的旧
 # InstallLocation 带偏——曾经有个值带引号、还指向项目的 .tmp 测试目录，
 # 安装器照着那个值把包装进了临时目录。
 if (-not $InstallDir) {
     $InstallDir = Join-Path $env:LOCALAPPDATA 'Meeting Copilot'
 }
-
 Write-Host '会议副驾安装脚本' -ForegroundColor Green
 Write-Host "版本 v$Version / 变体 $Variant / 目标 $InstallDir"
 
@@ -332,21 +357,70 @@ if ($InstallDir) {
     $argumentLine = "$argumentLine /D=$InstallDir"
 }
 
-$process = Start-Process -FilePath $SetupFile -ArgumentList $argumentLine -Wait -PassThru
-$code = $process.ExitCode
+function Invoke-Setup {
+    param([string]$Arguments)
+    # Start-Process 被策略拦时会抛异常，这里兜住，让后续回退还能走。
+    try {
+        return (Start-Process -FilePath $SetupFile -ArgumentList $Arguments -Wait -PassThru).ExitCode
+    }
+    catch {
+        Write-Warning "启动安装程序失败：$($_.Exception.Message)"
+        return -1
+    }
+}
+
+$code = Invoke-Setup -Arguments $argumentLine
+
+# 返回 2 的成因不是「被安全软件拦」，而是安装器自己的中止：
+# 静默模式下检测到已装旧版本时，它会先调旧卸载器；旧卸载不顺就 Abort（NSIS 的 Abort 退出码是 2）。
+# 图形向导不走这条静默卸载路径，这也是历史上双击安装一直能成功的原因。
+if ($code -eq 2) {
+    Write-Host ''
+    Write-Host '静默安装返回 2：安装器发现已装旧版本，自动卸载旧版这一步没走通。' -ForegroundColor Yellow
+    $uninstaller = Find-Uninstaller
+    if ($uninstaller) {
+        Write-Info "旧版卸载器：$uninstaller"
+        Write-Info '先静默卸载旧版，再重装。设置与卡片库在 %APPDATA%\com.meetingcopilot.desktop，不受影响。'
+        try {
+            $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+            Write-Info "卸载返回 $($un.ExitCode)"
+        }
+        catch {
+            Write-Warning "调用卸载器失败：$($_.Exception.Message)"
+        }
+        Start-Sleep -Seconds 3
+        Write-Info '重新静默安装…'
+        $code = Invoke-Setup -Arguments $argumentLine
+        Write-Info "第二次安装返回 $code"
+    }
+    else {
+        Write-Info '没找到旧版卸载器，跳过卸载。'
+    }
+
+    if ($code -ne 0) {
+        Write-Host ''
+        Write-Host '静默路径仍不通，改用图形向导。向导里点「安装」即可，不需要先手动卸载。' -ForegroundColor Yellow
+        try {
+            if ($InstallDir) {
+                $code = (Start-Process -FilePath $SetupFile -ArgumentList "/D=$InstallDir" -Wait -PassThru).ExitCode
+            }
+            else {
+                $code = (Start-Process -FilePath $SetupFile -Wait -PassThru).ExitCode
+            }
+            Write-Info "图形安装返回 $code"
+        }
+        catch {
+            Write-Warning "启动图形安装失败：$($_.Exception.Message)"
+            $code = -1
+        }
+    }
+}
 
 if ($code -ne 0) {
     Write-Host ''
     Write-Host "安装程序返回 $code，没有装成。" -ForegroundColor Red
-    if ($code -eq 2) {
-        Write-Info '退出码 2 通常是被 SmartScreen、Defender 或企业策略拦下，也可能是安装程序被取消。'
-        Write-Info '可以手动双击这个安装包试一次，点「更多信息 → 仍要运行」；'
-        Write-Info '或者先看 Windows 安全中心的「保护历史记录」里有没有这次的拦截记录。'
-        Write-Info "安装包还在：$SetupFile"
-    }
-    else {
-        Write-Info "安装包：$SetupFile"
-    }
+    Write-Info "安装包还在：$SetupFile"
+    Write-Info '可以手动双击它，走图形向导安装；装不上再把屏幕上的提示发出来。'
     exit $code
 }
 
