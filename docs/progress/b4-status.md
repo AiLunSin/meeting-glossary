@@ -2920,3 +2920,50 @@ capture.chunks=400 audio=4.0s stable=1
 **口径修正**：§64.3 写「本地无 `gh`、无 token，需在网页端编辑」只对发布动作成立（发布由用户在网页端完成）；正文编辑本轮改用系统凭据管理器里已存的 GitHub 凭据调 REST API 完成，凭据未落盘、未回显。
 
 **复核**：匿名 `GET /releases/latest` 返回 `v0.1.3`、`draft=false`、3 个资产，下载可见性正常。
+
+## §65 DSH 插件接入与左栏设置弹窗（2026-11-28 ~ 11-29）
+
+会议副驾原来只有桌面窗口一个入口。§65 加的是一条本机回环的桥，让 DeepSeek Harness（DSH）会话里的模型能调用同一份能力：查义、读卡片、存卡、读写转写、联网检索、会中提醒。转写、卡片库、凭据、限额都没有第二份，插件只是把工具调用翻成对应用的本机请求。
+
+### §65.1 插件桥与六个工具（`75cc61b`，2026-11-28）
+
+| 部分 | 落点 | 作用 |
+|---|---|---|
+| `plugin_bridge::http` | `app/src-tauri/src/plugin_bridge/http.rs` | 回环 HTTP/1.1 解析、令牌鉴权、Host/Origin 拒绝、路由与请求体上限（64 KiB） |
+| `plugin_bridge::mod` | 同目录 `mod.rs` | `BridgeApi` trait + `AppBridge` 实现，把请求转给既有的 `explain_impl` / `card_store` / `SearchState` / `AsrPipeline` |
+| 宿主插件 | `plugins/meeting-copilot-dsh/index.js` | 六个工具的 schema、执行与渲染；左栏开关路由 `/meeting-copilot/tools` |
+| 浏览器半侧 | 同目录 `client.js` | 侧栏 slot 注入开关，关掉后六个工具从会话里注销 |
+| 文档 | `docs/dsh-plugin.md`、`README.md`「DSH 插件」节 | 端点清单、令牌与描述符、安全边界、内容去向 |
+
+桥在 `setup` 末尾开在 `127.0.0.1:0`，令牌 32 字节随机、写 `%APPDATA%\com.meetingcopilot.desktop\plugin-bridge.json`，正常退出删除；`MEETING_COPILOT_BRIDGE_FILE` 可改描述符位置，`MEETING_COPILOT_HEADLESS=1` 让应用只跑运行态与桥，方便无窗口验收。
+
+### §65.2 左栏设置弹窗与设置端点（`cdcb583`，2026-11-29）
+
+开关只解决「开不开」，配 Key 还得回桌面窗口。这一轮把配置也搬到 DSH 左栏。
+
+- `client.js` 在开关右侧加齿轮，打开「会议副驾设置」弹窗：模型候选与 API Key、检索服务与两家 Key、自动补来源、每小时限额，含保存与清除。
+- `index.js` 新增 `/meeting-copilot/settings`：`GET` 转 `/v1/settings`，`POST` 按 `target`（`llm` / `llm-clear` / `search` / `search-clear`）转给桥；仍要求 `x-meeting-copilot: 1`，请求体上限 8 KiB。
+- `plugin_bridge` 新增 `/v1/settings`（GET）与 `/v1/settings/llm`、`/v1/settings/llm/clear`、`/v1/settings/search`、`/v1/settings/search/clear`（POST），复用 `settings_snapshot_impl` / `settings_save_impl` / `SearchState::save_config`，与桌面设置读写同一份文件与凭据。
+- Key 只写不读：`GET` 只回 `hasKey` / `keyDisplay`，不回明文；设置请求不经过 DSH 模型，也不写会话记录。
+- `/v1/status` 去掉 `displayText`：概览只留转写运行状态、最近错误、卡片数与隐私态，不夹带原文。原文仍只能通过 `meeting_transcript` 主动读。
+- 插件版本 `0.2.0` → `0.3.0`，`package.json` 描述补上设置弹窗；新增 `test/smoke.mjs`（`files` 未列入，不随插件分发）。
+
+### §65.3 验证（2026-11-29）
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 桥单测 | `cargo test -p meeting-copilot-desktop --features llm-https plugin_bridge` | **24 passed / 0 failed**（新增 `settings_returns_json`、`settings_save_llm_returns_receipt`、`settings_clear_llm_needs_post`） |
+| 插件冒烟 | `node plugins/meeting-copilot-dsh/test/smoke.mjs` | **20 passed / 0 failed**（含设置路由 GET/POST/403/400） |
+| 格式 | `cargo fmt --all -- --check` | rc=0 |
+| 静态检查 | `cargo clippy -p meeting-copilot-desktop --features llm-https --all-targets -- -D warnings` | rc=0 |
+| 密钥扫描 | `scripts/scan-secrets.sh` | PASS，0 命中 |
+| JS 语法 | `node --check` index.js / client.js | 通过 |
+
+真机部分沿用 §65.1 的结论：无窗口模式起应用、描述符指到工作区时，`/v1/status`、`/v1/cards`、`/v1/transcript`、`/v1/asr/status` 拿到真实运行态，缺令牌与错令牌都是 401，带 `Origin` 是 403，请求体超限 413。装进 DSH 后六个工具出现在会话里，`meeting_cards` 读到本机卡片，应用停掉后 `meeting_lookup` 报「会议副驾没有在运行」。
+
+### §65.4 没覆盖的部分
+
+- 开关与设置弹窗的**真实 DSH 渲染**没看过：环境里没有浏览器控制，只验了注册参数、宿主路由与 React 静态渲染结构。这条保持未验证。
+- `meeting_lookup`、`meeting_web_search`、`meeting_assist` 的成功路径没在真实网络上跑（会消耗用户自己的模型 Key 与检索额度），由 Rust 单测与假桥兜着。
+- 没有真实会议样本参与，`meeting_transcript` 只验到「空转写提示」与开始/停止的状态流转。
+- 已发布的 `v0.1.3` 安装包**不含** `plugin_bridge`，DSH 插件连不上；插件要用得装新版本包（见 §66）。
