@@ -40,7 +40,10 @@ window.__ModuleLoader__.load({
           ? parsed.error
           : typeof parsed.message === 'string' && parsed.message.length > 0
             ? parsed.message
-            : `会议副驾拒绝了这次请求（HTTP ${response.status}）。`
+            : response.status === 404
+              // 宿主那半侧的路由比界面晚加载时就是这个现象：界面有齿轮，保存却 404。
+              ? '会议副驾的设置接口没有挂上（HTTP 404）。插件更新后需要完全退出 DSH 再打开，只关窗口不算。'
+              : `会议副驾拒绝了这次请求（HTTP ${response.status}）。`
         throw new Error(message)
       }
       return parsed
