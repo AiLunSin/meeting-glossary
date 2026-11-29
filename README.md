@@ -84,6 +84,16 @@ Windows 10/11，WebView2 一般系统自带。安装包在 [Releases](https://gi
 
 安装包没有代码签名，首次运行 Windows 会拦一下，点「更多信息 → 仍要运行」。完整性可以用 Release 里的 `SHA256SUMS.txt` 核对。
 
+不想手动下载再点安装程序的话，用仓库里的脚本，它会下载、比对 SHA256、静默安装：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1              # v0.1.4 完整版
+powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -Variant lite
+powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -DryRun      # 只下载校验，不装
+```
+
+也可以直接双击 `scripts\install-meeting-copilot.cmd`。要换目录加 `-InstallDir 'D:\Apps\MeetingCopilot'`；已经有安装包时用 `-SetupPath <路径>` 跳过下载。校验对不上会直接停，不会装。
+
 从源码构建（改代码时用）：
 
 ```bash
