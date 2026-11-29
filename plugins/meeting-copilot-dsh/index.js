@@ -313,6 +313,7 @@ const transcript = {
   parameters: {
     action: { type: 'string', required: true, enum: ['read', 'start', 'stop', 'status'], description: 'read 读最近转写；start/stop 控制转写；status 看是否在转写和错误。' },
     limit: { type: 'integer', description: 'action=read 时读取的行数，默认 30，最多 200。' },
+    before: { type: 'integer', description: 'action=read 时往前翻页：只取 index 小于它的行。用上一页返回的 from 当下一轮的 before，直到 hasMore 为 false。' },
   },
   output: {
     schema: {
@@ -321,6 +322,9 @@ const transcript = {
       properties: {
         action: { type: 'string', enum: ['read', 'start', 'stop', 'status'] },
         total: { type: 'integer', description: '转写总行数（仅 read）。' },
+        from: { type: 'integer', description: '本页第一行的 index（仅 read）；空页时省略。' },
+        to: { type: 'integer', description: '本页最后一行的 index（仅 read）；空页时省略。' },
+        hasMore: { type: 'boolean', description: '是否还有更早的行没给（仅 read）。' },
         lines: {
           type: 'array',
           description: '按时间正序的转写（仅 read）。',
@@ -346,7 +350,11 @@ const transcript = {
       if (value.action === 'read') {
         const lines = value.lines ?? []
         if (lines.length === 0) return [{ type: 'text', text: '转写还是空的：先开始转写，或确认会议副驾正在采集系统音频。' }]
-        return [{ type: 'text', text: lines.map(line => line.text).join('\n') }]
+        const text = lines.map(line => line.text).join('\n')
+        if (value.hasMore && Number.isInteger(value.from)) {
+          return [{ type: 'text', text: `${text}\n\n（还有更早的行；下一轮用 before=${value.from} 继续往前翻。）` }]
+        }
+        return [{ type: 'text', text }]
       }
       if (value.action === 'status') {
         const state = value.running ? '正在转写' : '未在转写'
@@ -359,9 +367,19 @@ const transcript = {
   async execute(args) {
     if (args.action === 'read') {
       const limit = clampInt(args.limit, 30, 1, 200)
-      const result = await call('GET', `/v1/transcript?limit=${limit}`)
+      const before = Number.isInteger(args.before) && args.before > 0 ? `&before=${args.before}` : ''
+      const result = await call('GET', `/v1/transcript?limit=${limit}${before}`)
       const lines = Array.isArray(result.lines) ? result.lines : []
-      return { action: 'read', total: Number.isInteger(result.total) ? result.total : lines.length, lines }
+      const page = {
+        action: 'read',
+        total: Number.isInteger(result.total) ? result.total : lines.length,
+        hasMore: Boolean(result.hasMore),
+        lines,
+      }
+      // 空页不给 from/to：schema 里它们是可选的，给了 null 反而会被判成类型错误。
+      if (Number.isInteger(result.from)) page.from = result.from
+      if (Number.isInteger(result.to)) page.to = result.to
+      return page
     }
     if (args.action === 'status') {
       const result = await call('GET', '/v1/asr/status')

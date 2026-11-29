@@ -327,12 +327,33 @@ fn dispatch(api: &dyn BridgeApi, request: &Request) -> (u16, Value) {
         }),
         "/v1/transcript" => {
             let limit = limit_param(&request.query).unwrap_or(50).clamp(1, 200);
+            // before 是「不含」的上界（按 index）：拿比它早的若干句，供长会往前翻页。
+            let before = int_param(&request.query, "before");
             match api.transcript() {
                 Ok(lines) => {
                     let total = lines.len();
-                    let mut tail: Vec<_> = lines.into_iter().rev().take(limit).collect();
+                    let candidates: Vec<_> = match before {
+                        Some(bound) => lines
+                            .into_iter()
+                            .filter(|line| line.index < bound)
+                            .collect(),
+                        None => lines,
+                    };
+                    let matched = candidates.len();
+                    let mut tail: Vec<_> = candidates.into_iter().rev().take(limit).collect();
+                    let taken = tail.len();
                     tail.reverse();
-                    ok(Ok(json!({ "total": total, "lines": tail })))
+                    let (from, to) = match (tail.first(), tail.last()) {
+                        (Some(first), Some(last)) => (json!(first.index), json!(last.index)),
+                        _ => (Value::Null, Value::Null),
+                    };
+                    ok(Ok(json!({
+                        "total": total,
+                        "from": from,
+                        "to": to,
+                        "hasMore": matched > taken,
+                        "lines": tail,
+                    })))
                 }
                 Err(error) => api_error(error),
             }
@@ -391,9 +412,14 @@ where
 }
 
 fn limit_param(query: &str) -> Option<usize> {
+    int_param(query, "limit").map(|value| value as usize)
+}
+
+/// 取一个整数查询参数；非数字按「没给」处理，与 limit 的宽松口径一致。
+fn int_param(query: &str, name: &str) -> Option<u64> {
     query.split('&').find_map(|pair| {
         let (key, value) = pair.split_once('=')?;
-        if key == "limit" {
+        if key == name {
             value.parse().ok()
         } else {
             None
@@ -816,6 +842,59 @@ mod tests {
         assert_eq!(body["lines"].as_array().expect("数组").len(), 2);
         assert_eq!(body["lines"][0]["index"], 1);
         assert_eq!(body["lines"][1]["index"], 2);
+        assert_eq!(body["from"], 1);
+        assert_eq!(body["to"], 2);
+        // 还剩更早的一句没给，模型可以据此往前翻。
+        assert_eq!(body["hasMore"], true);
+    }
+
+    #[test]
+    fn transcript_pages_backwards_with_before() {
+        let response = respond(
+            &build("GET", "/v1/transcript?limit=2&before=1", "", &[]),
+            TOKEN,
+            PORT,
+            &FakeApi,
+        );
+        assert_eq!(status_of(&response), 200);
+        let body = body_of(&response);
+        assert_eq!(body["total"], 3);
+        assert_eq!(body["lines"].as_array().expect("数组").len(), 1);
+        assert_eq!(body["lines"][0]["index"], 0);
+        assert_eq!(body["from"], 0);
+        assert_eq!(body["to"], 0);
+        assert_eq!(body["hasMore"], false);
+    }
+
+    #[test]
+    fn transcript_before_zero_is_empty_not_error() {
+        let response = respond(
+            &build("GET", "/v1/transcript?before=0", "", &[]),
+            TOKEN,
+            PORT,
+            &FakeApi,
+        );
+        assert_eq!(status_of(&response), 200);
+        let body = body_of(&response);
+        assert_eq!(body["lines"].as_array().expect("数组").len(), 0);
+        assert!(body["from"].is_null());
+        assert!(body["to"].is_null());
+        assert_eq!(body["hasMore"], false);
+    }
+
+    #[test]
+    fn transcript_full_read_has_no_more() {
+        let response = respond(
+            &build("GET", "/v1/transcript?limit=200", "", &[]),
+            TOKEN,
+            PORT,
+            &FakeApi,
+        );
+        let body = body_of(&response);
+        assert_eq!(body["lines"].as_array().expect("数组").len(), 3);
+        assert_eq!(body["from"], 0);
+        assert_eq!(body["to"], 2);
+        assert_eq!(body["hasMore"], false);
     }
 
     #[test]

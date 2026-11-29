@@ -13,12 +13,18 @@
 ```
 读会议副驾的转写，整理成这次会议的纪要。
 
-1. 调 meeting_transcript，action=read，limit=200，拿到 index、text、atMs
-2. 如果返回的 total 大于 200，先用一句话告我「共 N 句，只覆盖最近 200 句」再开始整理，不要假装看过全部
+1. 先调 meeting_transcript，action=read，limit=200，拿到 index、text、atMs
+2. 如果 hasMore 是 true，说明还有更早的句子：用这次返回的 from 当 before 再读一次，
+   重复到 hasMore 为 false。所有分页的句子按 index 拼起来，这才是整场会议
 3. 只写转写里出现过的内容。转写里没有的项目写「未涉及」，不要用常识补齐，也不要推测谁说了什么
 4. 写成 Markdown 存到 会议纪要/YYYY-MM-DD-HHmm-主题.md，时间用首句和末句的 atMs 换算成本地时间
-5. 最后调 meeting_save_card，把 3~5 个关键术语各存一张卡（word + 一句话结论）；这步失败不影响纪要
+5. 转 Word：用会议副驾自带解释器跑脚本（路径按你的安装位置），失败就把 md 留着并告我原因
+   "%LOCALAPPDATA%\Meeting Copilot\asr\python\python.exe" scripts/minutes-to-docx.py 会议纪要/xxx.md 会议纪要/xxx.docx
+6. 最后调 meeting_save_card，把 3~5 个关键术语各存一张卡（word + 一句话结论）；这步失败不影响纪要
 ```
+
+第 5 步里的 `scripts/minutes-to-docx.py` 在仓库里。它只用 Python 标准库，不依赖 python-docx，
+所以直接用会议副驾打包时带的解释器就能跑，不需要另外装东西。
 
 ## 骨架
 
@@ -50,26 +56,33 @@
 
 ## 三条硬约束
 
-**1. 一次最多 200 句，而且是「最近」的 200 句；内存里总共只留 600 句**
+**1. 一次最多 200 句，可以往前翻页；内存里总共只留 600 句**
 
 两层限制叠在一起：
 
-- `/v1/transcript?limit=N` 的实现是取尾巴，`N` 上限 200
+- `/v1/transcript?limit=N` 单次上限 200，取的是尾巴
 - `TranscriptLog` 的 `MAX_LINES = 600`，超过就丢最旧的
 
-按一句 5~15 秒估：600 句大约 50~150 分钟，200 句大约 17~50 分钟。所以现状是——
+分页靠 `before`：它是不含的上界，按 `index` 往前取。返回里带 `from`、`to`、`hasMore`，
+把上一页的 `from` 当下一次的 `before`，直到 `hasMore` 为 false 就翻完了。
+
+```
+GET /v1/transcript?limit=200            → from=401 to=600 hasMore=true
+GET /v1/transcript?limit=200&before=401 → from=201 to=400 hasMore=true
+GET /v1/transcript?limit=200&before=201 → from=1   to=200 hasMore=false
+```
+
+按一句 5~15 秒估：600 句大约 50~150 分钟。所以现状是——
 
 | 会议长度 | 能不能整场整理 |
 | --- | --- |
-| ≤ 200 句（约 17~50 分钟） | 能，一次读完 |
-| 200~600 句 | 不能，接口只给最近 200；数据还在内存里，缺的是分页 |
+| ≤ 600 句（约 50~150 分钟） | 能，翻几页就齐了 |
 | > 600 句 | 不能，更早的已经被丢掉，任何手段都取不回 |
 
 `atMs` 是 epoch 毫秒（`now_ms()`），所以纪要里的时间可以直接换算成本地时间，不用猜基准。
 
-要覆盖 200~600 句那一段，得给接口加分页（按 `index` 往回翻），那是桌面端要改的事，见下文「还没做的」。
-
-这个限制要在纪要里如实写明，不能让它看起来像整场。
+超过 600 句要整场覆盖，只能调大 `MAX_LINES`（`ipc/transcript.rs`），那要一并考虑内存占用和
+「转写只在本机内存」这条取向，不是纯技术改动。
 
 **2. 转写没有说话人**
 
@@ -85,9 +98,10 @@
 
 | 缺口 | 影响 | 要改哪里 |
 | --- | --- | --- |
-| 转写不能分页 | 200~600 句那一段取不到 | `plugin_bridge/http.rs` 的 `/v1/transcript` 加 `before`/`offset`（上限仍是 200/次），插件工具加对应参数 |
-| 内存只留 600 句 | 长会前半段会被丢掉 | `ipc/transcript.rs` 的 `MAX_LINES`，调大要一并考虑内存和隐私面 |
+| 内存只留 600 句 | 超长会（>600 句）前半段会被丢掉 | `ipc/transcript.rs` 的 `MAX_LINES`，调大要一并考虑内存和隐私面 |
 | 没有说话人 | 纪要里的「负责人」只能靠原话推断 | 采集侧（WASAPI 单声道，无分离）或 UIA 侧抓发言人 |
-| 只有 Markdown | 要 Word 得再转一道 | 让 DSH 用 python-docx 写 .docx，或在 WorkBuddy 里转 |
+| 有序列表是手打的序号 | Word 里不是自动编号，改内容要自己调号 | `scripts/minutes-to-docx.py` 里改用 `w:numPr` |
 
-这四条都还没动。前两条要改桌面端并重发版本，第三条是采集侧的事，第四条是用法问题。
+前两条要改桌面端或采集侧，第三条是脚本增强。
+
+分页已经在 `v0.1.5` 里（`/v1/transcript` 的 `before` 参数），Word 输出靠 `scripts/minutes-to-docx.py`。

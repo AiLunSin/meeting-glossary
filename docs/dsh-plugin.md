@@ -95,7 +95,7 @@ plugins/meeting-copilot-dsh/
 | GET | `/v1/cards?limit=` | — | 卡片快照，默认 30，最多 100 |
 | POST | `/v1/cards/detail` | `{ cardId }` | 卡片详情，跟桌面端点开一张卡的行为一致 |
 | POST | `/v1/cards/save` | `{ word, explanation, sources? }` | 存一张卡片，返回 `{ added }` |
-| GET | `/v1/transcript?limit=` | — | 转写尾部，默认 50，最多 200 |
+| GET | `/v1/transcript?limit=&before=` | — | 转写尾部，默认 50，最多 200；`before` 是按 `index` 不含的上界，用于往前翻页 |
 | POST | `/v1/search` | `{ query }` | 博查 / Tavily，受应用的小时限额管着 |
 | POST | `/v1/assist` | `{ focus? }` | 提醒与回应，要配模型 Key |
 | GET | `/v1/asr/status` | — | 是否在转写、最近错误、是否自动出卡 |
@@ -111,6 +111,7 @@ plugins/meeting-copilot-dsh/
 | 方法 | 路径 | 请求 | 说明 |
 |---|---|---|---|
 | GET / POST | `/meeting-copilot/tools` | `{ enabled }`（POST） | 读 / 切换六个工具是否注册；要带 `x-meeting-copilot: 1` |
+| GET / POST | `/meeting-copilot/settings` | `{ target, input }`（POST） | 设置弹窗的读写；GET 脱敏，POST 分 `llm` / `llm-clear` / `search` / `search-clear` 四种 |
 
 协议版本在 `plugin_bridge::PROTOCOL_VERSION` 和插件 `PROTOCOL` 两处，必须同步。不兼容的改动要递增，插件读到对不上的版本会拒绝并提示升级。
 
@@ -121,7 +122,7 @@ plugins/meeting-copilot-dsh/
 | `meeting_lookup` | `/v1/explain` |
 | `meeting_cards`（list / detail） | `/v1/cards`、`/v1/cards/detail` |
 | `meeting_save_card` | `/v1/cards/save` |
-| `meeting_transcript`（read / start / stop / status） | `/v1/transcript`、`/v1/asr/*` |
+| `meeting_transcript`（read / start / stop / status） | `/v1/transcript`（read 支持 `before` 翻页）、`/v1/asr/*` |
 | `meeting_web_search` | `/v1/search` |
 | `meeting_assist` | `/v1/assist` |
 

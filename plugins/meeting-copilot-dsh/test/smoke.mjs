@@ -58,7 +58,16 @@ const server = http.createServer((request, response) => {
       })
     }
     if (request.url.startsWith('/v1/transcript')) {
-      return send({ total: 1, lines: [{ index: 0, text: '第一句', atMs: 1 }] })
+      if (request.url.includes('before=')) {
+        return send({ total: 3, from: 0, to: 0, hasMore: false, lines: [{ index: 0, text: '第零句', atMs: 0 }] })
+      }
+      return send({
+        total: 3,
+        from: 1,
+        to: 2,
+        hasMore: true,
+        lines: [{ index: 1, text: '第一句', atMs: 1 }, { index: 2, text: '第二句', atMs: 2 }],
+      })
     }
     if (request.url.startsWith('/v1/asr/status')) {
       return send({ running: false, displayText: '', lastError: '', autoCards: false })
@@ -299,6 +308,24 @@ try {
   check('转写读取路径与 atMs', () => {
     assert.equal(last().url, '/v1/transcript?limit=3')
     assert.equal(read.lines[0].atMs, 1)
+  })
+
+  check('转写读取透出分页信息', () => {
+    assert.equal(read.from, 1)
+    assert.equal(read.to, 2)
+    assert.equal(read.hasMore, true)
+  })
+
+  const older = await tools.get('meeting_transcript').execute({ action: 'read', limit: 200, before: 1 })
+  check('往前翻页把 before 带给桥', () => {
+    assert.equal(last().url, '/v1/transcript?limit=200&before=1')
+    assert.equal(older.from, 0)
+    assert.equal(older.hasMore, false)
+  })
+
+  check('还有更早的行时渲染提示下一轮 before', () => {
+    const rendered = tools.get('meeting_transcript').output.render({}, read)
+    assert.ok(rendered[0].text.includes('before=1'))
   })
 
   const status = await tools.get('meeting_transcript').execute({ action: 'status' })
