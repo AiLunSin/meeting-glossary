@@ -95,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -Dr
 
 也可以直接在资源管理器里双击 `scripts\install-meeting-copilot.cmd`。要换目录加 `-InstallDir 'D:\Apps\MeetingCopilot'`；已经有安装包时用 `-SetupPath <路径>` 跳过下载。校验对不上会直接停，不会装。
 
-机器上已装旧版时，静默升级可能被安装器自己中止（退出码 2）。脚本会自动退两步：先静默卸载旧版再装，仍不行就弹图形向导让你点「安装」。设置和卡片库在 `%APPDATA%\com.meetingcopilot.desktop`，卸载重装不影响。
+退出码 2 有两种来源，脚本都会处理：一是安装包放在 `.tmp` 这类带「低完整性」标签的目录里——这种标签会让安装器降权运行、写不进安装目录，脚本会自动复制到普通目录再装；二是机器上已装旧版时静默卸载不顺，脚本会先卸旧版再装，仍不行就弹图形向导让你点「安装」。设置和卡片库在 `%APPDATA%\com.meetingcopilot.desktop`，卸载重装不影响。
 
 从源码构建（改代码时用）：
 

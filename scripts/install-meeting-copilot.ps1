@@ -232,6 +232,20 @@ function Find-Uninstaller {
     return $null
 }
 
+# 判断文件是否被打上「低完整性」标签。带这个标签的 exe 启动后进程只有低完整性，
+# 写不进 %LOCALAPPDATA% 这类中完整性位置，NSIS 安装器会直接 Abort（退出码 2）。
+# 项目的 .tmp 目录（沙箱/工具生成）里常见这种情况。
+function Test-LowIntegrity {
+    param([string]$Path)
+    try {
+        $out = & icacls $Path 2>$null
+        return (($out -join "`n") -match 'Low Mandatory')
+    }
+    catch {
+        return $false
+    }
+}
+
 # 默认装到当前用户的标准位置。这里显式给出 /D，是为了不被卸载项里残留的旧
 # InstallLocation 带偏——曾经有个值带引号、还指向项目的 .tmp 测试目录，
 # 安装器照着那个值把包装进了临时目录。
@@ -254,6 +268,7 @@ if ($existing) {
 }
 
 # ---------- 1. 准备安装包 ----------
+$SetupFileIsCopy = $false
 if ($SetupPath) {
     if (-not (Test-Path -LiteralPath $SetupPath)) {
         throw "找不到安装包：$SetupPath"
@@ -261,6 +276,25 @@ if ($SetupPath) {
     $SetupFile = (Resolve-Path -LiteralPath $SetupPath).Path
     Write-Step "使用本地安装包"
     Write-Info $SetupFile
+
+    # 低完整性标签会让安装器降权运行、写不进安装目录，直接在原位置跑必然 exit=2。
+    # 复制到缓存目录即可继承正常的中完整性，再跑就正常。
+    if (Test-LowIntegrity -Path $SetupFile) {
+        Write-Host ''
+        Write-Host '   这个安装包带「低完整性」标签（多见于项目的 .tmp 等沙箱目录）。' -ForegroundColor Yellow
+        Write-Host '   带这个标签时安装器会降权运行、写不进安装目录，必然返回 2。' -ForegroundColor Yellow
+        Write-Info '先复制到普通目录，去掉标签后再装。'
+        New-Item -ItemType Directory -Force -Path $DownloadDir | Out-Null
+        $copy = Join-Path $DownloadDir ([System.IO.Path]::GetFileName($SetupFile))
+        Copy-Item -LiteralPath $SetupFile -Destination $copy -Force
+        if (Test-LowIntegrity -Path $copy) {
+            Write-Warning '副本仍然带标记，改用 icacls 清除。'
+            & icacls $copy /setintegritylevel Medium 2>$null | Out-Null
+        }
+        $SetupFile = $copy
+        $SetupFileIsCopy = $true
+        Write-Info "复制的安装包：$SetupFile"
+    }
 }
 else {
     New-Item -ItemType Directory -Force -Path $DownloadDir | Out-Null
@@ -459,7 +493,8 @@ else {
 }
 
 # ---------- 5. 收尾 ----------
-if (-not $KeepDownload -and -not $SetupPath) {
+# -SetupPath 用的是用户自己的文件，不能删；但为绕开低完整性而复制出来的副本要清掉。
+if (-not $KeepDownload -and (-not $SetupPath -or $SetupFileIsCopy)) {
     try {
         Remove-Item -LiteralPath $SetupFile -Force
         Write-Host ''
