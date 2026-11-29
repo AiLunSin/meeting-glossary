@@ -3108,3 +3108,26 @@ message: "请求的资源在使用中。" })
 
 - DSH 侧真实渲染（左栏开关、齿轮弹窗）仍只有 `test/smoke.mjs` 的 20 条断言，没在真实 DSH 宿主里点过
 - 精简版装后仍需自备 Python + vosk 才能转写；桥与转写无关
+
+## §69 DSH 设置弹窗保存 404：宿主路由比界面晚加载（2026-11-29 17:45）
+
+现象：左栏齿轮能打开设置弹窗，但一保存就报「会议副驾拒绝了这次请求（HTTP 404）」；弹窗里的模型、检索全是默认值。
+
+### §69.1 定位
+
+- 桥侧没问题：直接按客户端真实载荷打桥，`GET /v1/settings` 200、`POST /v1/settings/llm` 200、`POST /v1/settings/search` 200（载荷 `{provider,key,auto,hourlyLimit,keyBocha,keyTavily}`，对应 `SearchConfigInputDto`）
+- DSH 宿主侧分叉：`GET http://127.0.0.1:50579/meeting-copilot/tools` 返回 200 `{"enabled":true}`，同端口的 `/meeting-copilot/settings` 返回 **404 且响应体为空**
+- 404 体为空说明不是我们的路由回的（我们的 4xx 都带 `{error}` 或 `{code,message}`）
+- **根因看时间戳就对上了**：DSH 主进程启动于 `14:20:21`，引入 `installSettingsRoute` 的提交 `cdcb583` 是 `15:13:26`。宿主那半侧（`index.js`）只在 DSH 启动时 require 一次；客户端那半侧（`client.js`）页面重载就会重新取。所以界面是新的（有齿轮），路由表是旧的（没有设置路由），旧版只有 `/meeting-copilot/tools`
+- 旁证：`.dsh/meeting-copilot/tools.json` 的 `LastWriteTime=17:46:57`，说明开关那条老路由从界面调用是通的
+
+### §69.2 处理
+
+- 用户侧：**完全退出 DSH 再打开**（关窗口不算，要退掉全部 `DeepSeek Harness` 进程），宿主才会重新加载 `index.js`
+- 代码侧：`client.js` 的 `request()` 对 404 单独给一句可自解释的话——「插件更新后需要完全退出 DSH 再打开，只关窗口不算」。插件版本 `0.3.1`，冒烟 20 passed。提交 `752bc17`
+- 未发布 `0.3.1` 插件包：本地插件是 `pnpm link` 到仓库目录的，重启即生效，不需要新包
+
+### §69.3 教训
+
+- 改 `plugins/meeting-copilot-dsh/index.js`（宿主侧）后必须重启 DSH 才生效；只改 `client.js` 刷新页面就够。两者不要混着推断
+- 判断「路由存在与否」不要看界面表现，直接 `curl -H "x-meeting-copilot: 1" http://127.0.0.1:<DSH端口>/meeting-copilot/<path>`；DSH 端口从 `Get-NetTCPConnection -OwningProcess <DeepSeek Harness PID>` 拿
