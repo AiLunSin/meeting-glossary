@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{AsrAction, BridgeApi};
-use crate::ipc::dto::IpcErrorDto;
+use crate::ipc::dto::{ClearInputDto, IpcErrorDto, SaveInputDto, SearchConfigInputDto};
 
 /// 请求头上限：正常请求只有几个头。
 const MAX_HEADER_BYTES: usize = 16 * 1024;
@@ -283,12 +283,19 @@ fn dispatch(api: &dyn BridgeApi, request: &Request) -> (u16, Value) {
             | "/v1/asr/status"
             | "/v1/asr/start"
             | "/v1/asr/stop"
+            | "/v1/settings"
+            | "/v1/settings/llm"
+            | "/v1/settings/llm/clear"
+            | "/v1/settings/search"
+            | "/v1/settings/search/clear"
     );
     if !known {
         return (404, error_body("not_found", "插件桥没有这个接口。"));
     }
     let method_allowed = match request.path.as_str() {
-        "/v1/status" | "/v1/cards" | "/v1/transcript" | "/v1/asr/status" => request.method == "GET",
+        "/v1/status" | "/v1/cards" | "/v1/transcript" | "/v1/asr/status" | "/v1/settings" => {
+            request.method == "GET"
+        }
         _ => request.method == "POST",
     };
     if !method_allowed {
@@ -339,6 +346,17 @@ fn dispatch(api: &dyn BridgeApi, request: &Request) -> (u16, Value) {
         "/v1/asr/status" => ok(api.asr(AsrAction::Status)),
         "/v1/asr/start" => ok(api.asr(AsrAction::Start)),
         "/v1/asr/stop" => ok(api.asr(AsrAction::Stop)),
+        "/v1/settings" => ok(api.settings()),
+        "/v1/settings/llm" => with_body::<SaveInputDto, _>(request, |body| {
+            api.save_llm_settings(body).map(|receipt| json!(receipt))
+        }),
+        "/v1/settings/llm/clear" => with_body::<ClearInputDto, _>(request, |body| {
+            api.clear_llm_settings(body).map(|receipt| json!(receipt))
+        }),
+        "/v1/settings/search" => with_body::<SearchConfigInputDto, _>(request, |body| {
+            api.save_search_settings(body).map(|config| json!(config))
+        }),
+        "/v1/settings/search/clear" => ok(api.clear_search_settings().map(|config| json!(config))),
         _ => (404, error_body("not_found", "插件桥没有这个接口。")),
     }
 }
@@ -473,8 +491,9 @@ struct AssistBody {
 mod tests {
     use super::*;
     use crate::ipc::dto::{
-        AssistResultDto, CardDetailDto, ExplainResultDto, KeywordCardViewDto, SearchResponseDto,
-        TranscriptLineDto,
+        AssistResultDto, CardDetailDto, ClearInputDto, ExplainResultDto, KeywordCardViewDto,
+        SaveInputDto, SearchConfigDto, SearchConfigInputDto, SearchResponseDto,
+        SettingsClearReceiptDto, SettingsSaveReceiptDto, TranscriptLineDto,
     };
 
     const TOKEN: &str = "unit-test-token";
@@ -551,6 +570,81 @@ mod tests {
 
         fn asr(&self, action: AsrAction) -> Result<Value, IpcErrorDto> {
             Ok(json!({ "action": format!("{action:?}"), "running": false }))
+        }
+
+        fn settings(&self) -> Result<Value, IpcErrorDto> {
+            Ok(json!({
+                "llm": {
+                    "snapshot": { "hasKey": false },
+                    "modelIndex": 0,
+                    "endpointIndex": 0,
+                    "timeoutMs": 6000,
+                    "models": [],
+                    "endpoints": [],
+                },
+                "search": {
+                    "provider": "bocha",
+                    "hasKey": false,
+                    "hasKeyBocha": false,
+                    "hasKeyTavily": false,
+                    "auto": false,
+                    "ready": false,
+                    "hourlyLimit": 0,
+                    "usedThisHour": 0,
+                },
+            }))
+        }
+
+        fn save_llm_settings(
+            &self,
+            _input: SaveInputDto,
+        ) -> Result<SettingsSaveReceiptDto, IpcErrorDto> {
+            Ok(SettingsSaveReceiptDto {
+                persisted: true,
+                fallback: None,
+                has_key: true,
+                notice: None,
+            })
+        }
+
+        fn clear_llm_settings(
+            &self,
+            _input: ClearInputDto,
+        ) -> Result<SettingsClearReceiptDto, IpcErrorDto> {
+            Ok(SettingsClearReceiptDto {
+                cleared: true,
+                has_key: false,
+                notice: None,
+            })
+        }
+
+        fn save_search_settings(
+            &self,
+            input: SearchConfigInputDto,
+        ) -> Result<SearchConfigDto, IpcErrorDto> {
+            Ok(SearchConfigDto {
+                provider: input.provider,
+                has_key: true,
+                has_key_bocha: true,
+                has_key_tavily: false,
+                auto: input.auto,
+                ready: true,
+                hourly_limit: input.hourly_limit,
+                used_this_hour: 0,
+            })
+        }
+
+        fn clear_search_settings(&self) -> Result<SearchConfigDto, IpcErrorDto> {
+            Ok(SearchConfigDto {
+                provider: "bocha".to_owned(),
+                has_key: false,
+                has_key_bocha: false,
+                has_key_tavily: false,
+                auto: false,
+                ready: false,
+                hourly_limit: 0,
+                used_this_hour: 0,
+            })
         }
     }
 
@@ -746,6 +840,46 @@ mod tests {
         );
         assert_eq!(status_of(&response), 200);
         assert_eq!(body_of(&response)["running"], false);
+    }
+
+    #[test]
+    fn settings_returns_json() {
+        let response = respond(
+            &build("GET", "/v1/settings", "", &[]),
+            TOKEN,
+            PORT,
+            &FakeApi,
+        );
+        assert_eq!(status_of(&response), 200);
+        assert_eq!(body_of(&response)["search"]["provider"], "bocha");
+    }
+
+    #[test]
+    fn settings_save_llm_returns_receipt() {
+        let response = respond(
+            &build(
+                "POST",
+                "/v1/settings/llm",
+                r#"{"key":"","modelIndex":0,"endpointIndex":0}"#,
+                &[],
+            ),
+            TOKEN,
+            PORT,
+            &FakeApi,
+        );
+        assert_eq!(status_of(&response), 200);
+        assert_eq!(body_of(&response)["hasKey"], true);
+    }
+
+    #[test]
+    fn settings_clear_llm_needs_post() {
+        let response = respond(
+            &build("GET", "/v1/settings/llm/clear", "", &[]),
+            TOKEN,
+            PORT,
+            &FakeApi,
+        );
+        assert_eq!(status_of(&response), 405);
     }
 
     #[test]

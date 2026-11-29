@@ -20,6 +20,10 @@ const DESCRIPTOR_FILE = 'plugin-bridge.json'
 const TOGGLE_PATH = '/meeting-copilot/tools'
 /** 只有带这个请求头的调用才算数：跨站表单无法伪造，跨源 fetch 会先被预检挡住。 */
 const TOGGLE_HEADER = 'x-meeting-copilot'
+/** 设置弹窗使用的宿主路由。 */
+const SETTINGS_PATH = '/meeting-copilot/settings'
+/** 设置请求体上限：两个 Key 加表单字段，8 KiB 足够。 */
+const SETTINGS_MAX_BODY = 8 * 1024
 
 /** 插件自己抛出的、可以直接展示给用户的错误。 */
 class BridgeError extends Error {}
@@ -171,7 +175,7 @@ const cardSchema = {
 
 const lookup = {
   name: 'meeting_lookup',
-  description: '解释会议里选中的词、缩写或整段话。优先用会议副驾已配置的模型；没配 Key 时只给本机上下文，并在结果里标出来源。只外发选中的文字和一小段上下文。需要 Meeting Copilot 桌面应用在运行。',
+  description: '解释会议里选中的词、缩写或整段话。优先用会议副驾已配置的模型；没配 Key 时只给本机上下文，并在结果里标出来源。结果会进入 DSH 会话并发送给当前模型。需要 Meeting Copilot 桌面应用在运行。',
   parameters: {
     text: { type: 'string', required: true, description: '要解释的词或短语，最多 200 字；选中的是整段话时会自动改概括。' },
     context: { type: 'string', description: '可选：选中处前后各一句。省略时由会议副驾从本次转写里取。' },
@@ -209,7 +213,7 @@ const lookup = {
 
 const cards = {
   name: 'meeting_cards',
-  description: '查看会议副驾本机加密库里的卡片：列出最近卡片，或按 id 打开一张的详情。数据只在会议副驾里，不联网。需要 Meeting Copilot 桌面应用在运行。',
+  description: '查看会议副驾本机加密库里的卡片：列出最近卡片，或按 id 打开一张的详情。卡片只从本机读取；结果会进入 DSH 会话并发送给当前模型。需要 Meeting Copilot 桌面应用在运行。',
   parameters: {
     action: { type: 'string', required: true, enum: ['list', 'detail'], description: 'list 列最近卡片；detail 按 cardId 打开详情。' },
     cardId: { type: 'string', description: 'action=detail 时必填。' },
@@ -272,7 +276,7 @@ const cards = {
 
 const saveCard = {
   name: 'meeting_save_card',
-  description: '把一条解释存成会议副驾的卡片，进入本机加密卡片库（最近 200 张）。只写本机，不联网。需要 Meeting Copilot 桌面应用在运行。',
+  description: '把一条解释存成会议副驾的卡片，进入本机加密卡片库（最近 200 张）。只写本机，不发起网络请求；输入来自当前 DSH 会话。需要 Meeting Copilot 桌面应用在运行。',
   parameters: {
     word: { type: 'string', required: true, description: '卡片的关键词或原句。' },
     explanation: { type: 'string', required: true, description: '卡片结论，通常来自 meeting_lookup。' },
@@ -283,13 +287,13 @@ const saveCard = {
       type: 'object',
       additionalProperties: false,
       properties: {
-        added: { type: 'integer', description: '新写入的卡片数；0 表示同一内容已存在。' },
+        added: { type: 'integer', description: '新写入的卡片数；0 表示未生成，可能内容已存在，也可能未通过隐私门控或引用条件。' },
       },
       required: ['added'],
     },
     render: (_args, value) => [{
       type: 'text',
-      text: value.added > 0 ? `已存成 ${value.added} 张卡片。` : '这张卡片已经存在，没有重复写入。',
+      text: value.added > 0 ? `已存成 ${value.added} 张卡片。` : '没有生成卡片：内容可能已存在，或未通过隐私/引用条件。',
     }],
   },
   async execute(args) {
@@ -305,7 +309,7 @@ const saveCard = {
 
 const transcript = {
   name: 'meeting_transcript',
-  description: '读会议副驾当前的实时转写，或开始/停止转写。转写只在会议副驾进程内存里，退出即清空。需要 Meeting Copilot 桌面应用在运行。',
+  description: '读会议副驾当前的实时转写，或开始/停止转写。start 会让会议副驾开始采集系统音频。转写只在会议副驾进程内存里，退出即清空；读出的内容会进入 DSH 会话并发送给当前模型。需要 Meeting Copilot 桌面应用在运行。',
   parameters: {
     action: { type: 'string', required: true, enum: ['read', 'start', 'stop', 'status'], description: 'read 读最近转写；start/stop 控制转写；status 看是否在转写和错误。' },
     limit: { type: 'integer', description: 'action=read 时读取的行数，默认 30，最多 200。' },
@@ -379,7 +383,7 @@ const transcript = {
 
 const webSearch = {
   name: 'meeting_web_search',
-  description: '用会议副驾配置的检索服务（博查或 Tavily）查一个词，只发 80 字以内；受每小时限额约束。用于给卡片补引用来源。需要 Meeting Copilot 桌面应用在运行。',
+  description: '用会议副驾配置的检索服务（博查或 Tavily）查一个词，只发 80 字以内；受每小时限额约束。用于给卡片补引用来源。检索结果会进入 DSH 会话并发送给当前模型。需要 Meeting Copilot 桌面应用在运行。',
   parameters: {
     query: { type: 'string', required: true, description: '检索词，最多 80 字。' },
   },
@@ -431,7 +435,7 @@ const webSearch = {
 
 const assist = {
   name: 'meeting_assist',
-  description: '看会议最近 12 句（或选中一句），给出两条要留意的提醒和一两句能直接说出口的话。需要会议副驾已配置模型 Key，并且桌面应用在运行。',
+  description: '看会议最近 12 句（或选中一句），给出两条要留意的提醒和一两句能直接说出口的话。需要会议副驾已配置模型 Key，并且桌面应用在运行。结果会进入 DSH 会话并发送给当前模型。',
   parameters: {
     focus: { type: 'string', description: '可选：刚选中或正在想说的一句；省略时只看最近转写。' },
   },
@@ -549,6 +553,94 @@ function installToggleRoute(ctx, getEnabled, setEnabled) {
   })
 }
 
+/** 设置弹窗的宿主路由：GET 读脱敏设置，POST 保存/清除；不在 DSH 会话里经过模型。 */
+function installSettingsRoute(ctx) {
+  return ctx.webServer.register({
+    kind: 'exact',
+    path: SETTINGS_PATH,
+    handler(request, response) {
+      if (request.headers[TOGGLE_HEADER] !== '1') {
+        respondJson(response, 403, { error: 'forbidden' })
+        return
+      }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        let pending
+        try {
+          pending = call('GET', '/v1/settings')
+        } catch (error) {
+          respondJson(response, 502, { error: error.message })
+          return
+        }
+        pending.then(
+          value => respondJson(response, 200, value, request.method === 'HEAD'),
+          error => respondJson(response, 502, { error: error.message }),
+        )
+        return
+      }
+      if (request.method !== 'POST') {
+        response.setHeader('allow', 'GET, HEAD, POST')
+        respondJson(response, 405, { error: 'method_not_allowed' })
+        return
+      }
+
+      const chunks = []
+      let size = 0
+      let tooLarge = false
+      request.on('error', () => {})
+      request.on('data', chunk => {
+        size += chunk.length
+        if (size > SETTINGS_MAX_BODY) {
+          if (!tooLarge) {
+            tooLarge = true
+            respondJson(response, 413, { error: 'body_too_large' })
+            request.destroy()
+          }
+          return
+        }
+        chunks.push(chunk)
+      })
+      request.on('end', () => {
+        if (tooLarge) return
+        let parsed
+        try {
+          parsed = chunks.length === 0 ? {} : JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        } catch {
+          respondJson(response, 400, { error: 'invalid_body' })
+          return
+        }
+        const input = parsed.input ?? {}
+        let pending
+        try {
+          switch (parsed.target) {
+            case 'llm':
+              pending = call('POST', '/v1/settings/llm', input)
+              break
+            case 'llm-clear':
+              pending = call('POST', '/v1/settings/llm/clear', { confirm: true })
+              break
+            case 'search':
+              pending = call('POST', '/v1/settings/search', input)
+              break
+            case 'search-clear':
+              pending = call('POST', '/v1/settings/search/clear')
+              break
+            default:
+              respondJson(response, 400, { error: 'invalid_target' })
+              return
+          }
+        } catch (error) {
+          respondJson(response, 502, { error: error.message })
+          return
+        }
+        pending.then(
+          value => respondJson(response, 200, value),
+          error => respondJson(response, 502, { error: error.message }),
+        )
+      })
+    },
+  })
+}
+
 const TOOLS = [lookup, cards, saveCard, transcript, webSearch, assist]
 
 export const inject = ['tools']
@@ -592,6 +684,10 @@ export function apply(ctx) {
         },
       ),
       'meeting-copilot: tools toggle route',
+    )
+    webCtx.effect(
+      () => installSettingsRoute(webCtx),
+      'meeting-copilot: settings route',
     )
   })
 }

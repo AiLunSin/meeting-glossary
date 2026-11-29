@@ -30,11 +30,14 @@ use crate::ipc::assist::{assist_impl, AssistState};
 use crate::ipc::card_store::CardStore;
 use crate::ipc::cards::{keyword_card_open_impl, keyword_cards_snapshot_impl};
 use crate::ipc::dto::{
-    AssistInputDto, AssistResultDto, CardDetailDto, ExplainInputDto, ExplainResultDto, IpcErrorDto,
-    KeywordCardViewDto, OpenInputDto, SearchResponseDto, TranscriptLineDto,
+    AssistInputDto, AssistResultDto, CardDetailDto, ClearInputDto, ExplainInputDto,
+    ExplainResultDto, IpcErrorDto, KeywordCardViewDto, OpenInputDto, SaveInputDto, SearchConfigDto,
+    SearchConfigInputDto, SearchResponseDto, SettingsClearReceiptDto, SettingsSaveReceiptDto,
+    TranscriptLineDto,
 };
 use crate::ipc::explain::explain_impl;
 use crate::ipc::search::SearchState;
+use crate::ipc::settings::{settings_clear_impl, settings_save_impl, settings_snapshot_impl};
 use crate::ipc::state::AppState;
 use crate::ipc::transcript::TranscriptLog;
 
@@ -72,6 +75,18 @@ pub trait BridgeApi: Send + Sync + 'static {
     fn search(&self, query: &str) -> Result<SearchResponseDto, IpcErrorDto>;
     fn assist(&self, focus: &str) -> Result<AssistResultDto, IpcErrorDto>;
     fn asr(&self, action: AsrAction) -> Result<Value, IpcErrorDto>;
+    fn settings(&self) -> Result<Value, IpcErrorDto>;
+    fn save_llm_settings(&self, input: SaveInputDto)
+        -> Result<SettingsSaveReceiptDto, IpcErrorDto>;
+    fn clear_llm_settings(
+        &self,
+        input: ClearInputDto,
+    ) -> Result<SettingsClearReceiptDto, IpcErrorDto>;
+    fn save_search_settings(
+        &self,
+        input: SearchConfigInputDto,
+    ) -> Result<SearchConfigDto, IpcErrorDto>;
+    fn clear_search_settings(&self) -> Result<SearchConfigDto, IpcErrorDto>;
 }
 
 /// 转写控制动作。
@@ -101,7 +116,6 @@ impl BridgeApi for AppBridge {
             "nowMs": now_ms(),
             "asr": {
                 "running": asr.is_running(),
-                "displayText": asr.display_text(),
                 "lastError": asr.last_error(),
                 "autoCards": asr.auto_cards(),
             },
@@ -194,6 +208,60 @@ impl BridgeApi for AppBridge {
                 "autoCards": pipeline.auto_cards(),
             })),
         }
+    }
+
+    fn settings(&self) -> Result<Value, IpcErrorDto> {
+        let state = self.app.state::<AppState>();
+        let search = self.app.state::<Arc<SearchState>>();
+        let snapshot = settings_snapshot_impl(state.inner())?;
+        let config = state.config.load().unwrap_or_default();
+        let models = state.catalog.presets.clone();
+        let endpoints: Vec<String> = state
+            .catalog
+            .endpoints
+            .iter()
+            .map(|endpoint| endpoint.display_name.clone())
+            .collect();
+        Ok(json!({
+            "llm": {
+                "snapshot": snapshot,
+                "modelIndex": config.model_index,
+                "endpointIndex": config.endpoint_index,
+                "timeoutMs": config.timeout_ms,
+                "models": models,
+                "endpoints": endpoints,
+            },
+            "search": search.config(),
+        }))
+    }
+
+    fn save_llm_settings(
+        &self,
+        input: SaveInputDto,
+    ) -> Result<SettingsSaveReceiptDto, IpcErrorDto> {
+        let state = self.app.state::<AppState>();
+        settings_save_impl(state.inner(), input)
+    }
+
+    fn clear_llm_settings(
+        &self,
+        input: ClearInputDto,
+    ) -> Result<SettingsClearReceiptDto, IpcErrorDto> {
+        let state = self.app.state::<AppState>();
+        settings_clear_impl(state.inner(), input)
+    }
+
+    fn save_search_settings(
+        &self,
+        input: SearchConfigInputDto,
+    ) -> Result<SearchConfigDto, IpcErrorDto> {
+        let search = self.app.state::<Arc<SearchState>>();
+        search.save_config(&input)
+    }
+
+    fn clear_search_settings(&self) -> Result<SearchConfigDto, IpcErrorDto> {
+        let search = self.app.state::<Arc<SearchState>>();
+        search.clear_key()
     }
 }
 

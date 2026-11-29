@@ -1,9 +1,9 @@
 {
   "name": "meeting-copilot-dsh",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Meeting Copilot tools for DeepSeek Harness: term lookup, cards, live transcript, web search and meeting reminders, forwarded to the local desktop app, plus a sidebar switch to turn them off.",
+  "description": "Meeting Copilot tools for DeepSeek Harness: term lookup, cards, live transcript, web search and meeting reminders, forwarded to the local desktop app, plus a sidebar switch and settings dialog for model/search keys.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

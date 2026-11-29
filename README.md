@@ -102,7 +102,7 @@ cargo build -p meeting-copilot-desktop --features llm-https
 
 ## DSH 插件
 
-`plugins/meeting-copilot-dsh/` 能装进 [DeepSeek Harness](https://github.com/deepseek-ai/dsh)。转写、卡片库、凭据、限额还是桌面应用那一份，插件不另存会议内容，只把 DSH 的工具调用转成对应用的本机请求：
+`plugins/meeting-copilot-dsh/` 能装进 [DeepSeek Harness](https://github.com/deepseek-ai/dsh)。转写、卡片库、凭据、限额还是桌面应用那一份，插件不另写一份会议内容，只把 DSH 的工具调用转成对应用的本机请求：
 
 | 工具 | 作用 |
 |---|---|
@@ -113,9 +113,9 @@ cargo build -p meeting-copilot-desktop --features llm-https
 | `meeting_web_search` | 用应用里配的博查 / Tavily 检索，受应用的小时限额管着 |
 | `meeting_assist` | 看最近转写，给提醒和能直接说出口的话；要配模型 Key |
 
-应用没在跑的时候，工具会直接报「会议副驾没有在运行」。左侧栏底部、Settings 上方有个开关，关掉后六个工具一起从会话里消失，状态重启后保持。
+应用没在跑的时候，工具会直接报「会议副驾没有在运行」。左侧栏底部、Settings 上方有个开关，关掉后六个工具一起从会话里消失，状态重启后保持；开关右侧的齿轮可调模型和检索 Key，跟桌面设置共用同一份配置，Key 只写不读。工具结果会进入 DSH 会话，发送给 DSH 配置的模型并写入会话记录。
 
-桥只开在 `127.0.0.1` 的临时端口上，令牌每次启动重新生成、写进应用配置目录，退出即删。带 `Origin` 的请求一律拒绝，请求体最多 64 KiB。内容会不会离开这台电脑，看应用里配没配模型和检索服务，插件自己没有出网的路子。端点清单和验证记录见 [docs/dsh-plugin.md](docs/dsh-plugin.md)。
+桥只开在 `127.0.0.1` 的临时端口上，令牌每次启动重新生成、写进应用配置目录，正常退出时删除。带 `Origin` 的请求一律拒绝，请求体最多 64 KiB。插件自己只连本机回环；但工具结果会进入 DSH 会话，发送给 DSH 配置的模型并写入会话记录，这部分不受会议副驾的模型/检索 Key 控制。端点清单、内容去向和验证记录见 [docs/dsh-plugin.md](docs/dsh-plugin.md)。
 
 机器上没有图形界面时，可以让应用只跑运行态和插件桥：
 
@@ -131,7 +131,7 @@ cargo run -p meeting-copilot-desktop --features llm-https
 - 凭据只写入 Windows 凭据管理器，模型、博查、Tavily 三个目标分开存，配置文件里只有服务名和限额
 - 日志只允许白名单字段，原文、完整地址、查询内容都不落盘；识别文本只写计数，不写内容
 - 数据库打开需要密钥引用和实际派生密钥，业务表按字段做 AES-256-GCM；需要连 FTS 索引一起加密时切到 `sqlcipher`
-- 出网只有三处，全部由点击触发：查意思（≤200 字 + 前后各一句）、联网查（≤80 字）、AI 提醒（最近 12 句，≤900 字）。断网时点击照样出卡，联网后补发的是同一条检索请求
+- 桌面应用自身的出网只有三处，全部由点击触发：查意思（≤200 字 + 前后各一句）、联网查（≤80 字）、AI 提醒（最近 12 句，≤900 字）。断网时点击照样出卡，联网后补发的是同一条检索请求。另装 DSH 插件后，工具结果会进入 DSH 会话，由 DSH 的模型配置决定是否外发并写入会话记录；见 [docs/dsh-plugin.md](docs/dsh-plugin.md)
 - 审计只追加，在线保留 180 天，归档保留 5 年
 
 ## 已知限制
