@@ -1,6 +1,6 @@
 # 文档总索引
 
-这个仓库的文档分三层：**对外说明**（用户/新同事看）、**内部台账**（做的人看）、**规格与依据**（判定用）。找不到东西时从这张表进。
+这个仓库的文档分四类：**对外说明**（用户/新同事看）、**内部台账**（做的人看）、**规格与依据**（判定用）、**合规**（法务与审计看）。找不到东西时从下面几张表进。
 
 ## 对外说明
 
@@ -25,7 +25,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| [sdd/spec.md](sdd/spec.md) | 需求规格（含平台处置条款，`check-mac-scope.sh` 会核对） |
+| [sdd/spec.md](sdd/spec.md) | 产品级需求规格（含平台处置条款，`check-mac-scope.sh` 会核对）。**不含** `AC-B4-xx` 验收条款——那套编号定义在本地 SDD 工作区，不入库，见 `progress/b4-status.md` 开头的阅读提示 |
 | [sdd/design.md](sdd/design.md) | 技术方案 |
 | [sdd/tasks.md](sdd/tasks.md) | 任务清单与逐项进度 |
 | [sdd/tasks-b2-offline-closure.md](sdd/tasks-b2-offline-closure.md) | B2 离线闭合的任务级记录 |
@@ -49,4 +49,4 @@
 - **只写一份**：同一件事不要在两处各写一套，宁可一处写、另一处指过去
 - **台账按时间追加**：`b4-status.md` 已发布的章节不改写，更正写在新的 §号里（§号不重排）
 - **完成即归档**：批次结束后把该批的 status 移进 `progress/archive/`，别让它跟现役台账混在一起
-- **裸产物不入 docs**：脚本输出、测试基线这类东西放 `scripts/` 或 `.tmp/`，`docs/` 只放要给人读的
+- **新增的裸产物不入 docs**：脚本输出、测试基线这类东西放 `scripts/` 或 `.tmp/`，`docs/` 只放要给人读的。唯一例外是 `progress/test-names-before.txt`——它是 CI 的输入（`ci.yml` 断言存在、`test-name-inventory.sh --diff` 拿它比对），挪动要同步改流水线，所以留在原地

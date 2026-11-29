@@ -23,6 +23,12 @@
 | `handoff-2026-11-22.md` | 2026-11-22 交接说明 | 2026-11-29 |
 | `handoff-2026-11-22-pui.md` | 同上，附产品界面相关待办 | 2026-11-29 |
 
-## 没进归档的两个文件
+## 没进归档的三个文件
 
-`../b4-status.md` 与 `../open-items.md` 还在用；`../test-names-before.txt` 看似裸产物，实际是 CI 的基线（`.github/workflows/ci.yml` 会断言它存在，并用 `scripts/test-name-inventory.sh --diff` 比对），**不要挪动**。
+前两个还在维护；第三个不是文档，是 CI 的输入，只是恰好住在这个目录里。
+
+| 文件 | 为什么留着 | 能不能动 |
+|---|---|---|
+| `../b4-status.md` | 现役事实源，按 §号持续追加 | 持续更新 |
+| `../open-items.md` | 现役未完成事项总表 | 持续更新 |
+| `../test-names-before.txt` | 测试名基线：`.github/workflows/ci.yml` 断言它存在，并用 `scripts/test-name-inventory.sh --diff` 拿它比对 | **不要挪动**，挪了要同步改流水线与脚本 |
