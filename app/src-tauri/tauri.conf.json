@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Meeting Copilot",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "identifier": "com.meetingcopilot.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,7 +34,8 @@
     "category": "Productivity",
     "shortDescription": "会议实时要点与联网补全助手",
     "resources": {
-      "asr/stream_asr.py": "asr/stream_asr.py"
+      "asr/stream_asr.py": "asr/stream_asr.py",
+      "../../scripts/minutes-to-docx.py": "scripts/minutes-to-docx.py"
     }
   }
 }

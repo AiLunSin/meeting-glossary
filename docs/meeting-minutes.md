@@ -53,15 +53,18 @@ source: 会议副驾
 写完在 Obsidian 里直接就能看到，`会议纪要总览.md` 的 Dataview 会自动收进去——它是按目录和
 `date` 字段查的，不需要改索引。
 
-要 Word 的话再补一步，输出**放在 vault 外面**，别把二进制塞进笔记库：
+要 Word 的话再补一步，输出**放在 vault 外面**，别把二进制塞进笔记库。
 
-```
-"%LOCALAPPDATA%\Meeting Copilot\asr\python\python.exe" scripts/minutes-to-docx.py <纪要.md> <导出目录>\<同名>.docx
+从 **v0.1.6** 起这个脚本随安装包分发，装好就在 `<安装目录>\scripts\minutes-to-docx.py`，不用再去找仓库：
+
+```powershell
+$app = "$env:LOCALAPPDATA\Meeting Copilot"
+& "$app\asr\python\python.exe" "$app\scripts\minutes-to-docx.py" <纪要.md> <导出目录>\<同名>.docx
 ```
 
-`scripts/minutes-to-docx.py` 用标准库拼 OOXML，不依赖 python-docx，所以会议副驾自带的解释器就能跑。
-它会跳过文件开头的 YAML frontmatter（那是给 Obsidian 的元数据，不该进正文），`>` 引用块渲染成缩进斜体，
-`- [ ]` / `- [x]` 渲染成 ☐ / ☑。
+仓库里的 `scripts/minutes-to-docx.py` 是同一份源文件，改完会在下次构建时打进包。它用标准库拼 OOXML，
+不依赖 python-docx，所以会议副驾自带的解释器就能跑。它会跳过文件开头的 YAML frontmatter（那是给 Obsidian
+的元数据，不该进正文），`>` 引用块渲染成缩进斜体，`- [ ]` / `- [x]` 渲染成 ☐ / ☑。
 
 ## 骨架
 
@@ -154,4 +157,5 @@ GET /v1/transcript?limit=200&before=201 → from=1   to=200 hasMore=false
 
 前两条要改桌面端或采集侧，第三条是脚本增强。
 
-分页已经在 `v0.1.5` 里（`/v1/transcript` 的 `before` 参数），Word 输出靠 `scripts/minutes-to-docx.py`。
+分页已经在 `v0.1.5` 里（`/v1/transcript` 的 `before` 参数）；Word 转换靠 `scripts/minutes-to-docx.py`，
+`v0.1.6` 起随安装包分发到 `<安装目录>\scripts\`。

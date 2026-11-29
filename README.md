@@ -97,6 +97,8 @@ powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -Dr
 
 退出码 2 有两种来源，脚本都会处理：一是安装包放在 `.tmp` 这类带「低完整性」标签的目录里——这种标签会让安装器降权运行、写不进安装目录，脚本会自动复制到普通目录再装；二是机器上已装旧版时静默卸载不顺，脚本会先卸旧版再装，仍不行就弹图形向导让你点「安装」。设置和卡片库在 `%APPDATA%\com.meetingcopilot.desktop`，卸载重装不影响。
 
+`v0.1.6` 起安装包里带 `scripts\minutes-to-docx.py`（把纪要 Markdown 转成 Word，只用标准库，用安装目录自带的解释器就能跑），落在 `<安装目录>\scripts\`。用法见 [docs/meeting-minutes.md](docs/meeting-minutes.md)。
+
 从源码构建（改代码时用）：
 
 ```bash

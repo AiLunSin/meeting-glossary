@@ -4,7 +4,8 @@
     "resources": {
       "asr/stream_asr.py": "asr/stream_asr.py",
       "asr/vosk-model-small-cn-0.22": "asr/vosk-model-small-cn-0.22",
-      "asr/python": "asr/python"
+      "asr/python": "asr/python",
+      "../../scripts/minutes-to-docx.py": "scripts/minutes-to-docx.py"
     }
   }
 }
