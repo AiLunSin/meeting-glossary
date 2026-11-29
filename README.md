@@ -88,7 +88,7 @@ Windows 10/11，WebView2 一般系统自带。安装包在 [Releases](https://gi
 
 ```powershell
 cd C:\path\to\meeting-glossary                                                          # 仓库根
-powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1             # v0.1.5 完整版
+powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1             # v0.1.7 完整版
 powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -Variant lite
 powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -DryRun     # 只下载校验，不装
 ```
@@ -97,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -Dr
 
 退出码 2 有两种来源，脚本都会处理：一是安装包放在 `.tmp` 这类带「低完整性」标签的目录里——这种标签会让安装器降权运行、写不进安装目录，脚本会自动复制到普通目录再装；二是机器上已装旧版时静默卸载不顺，脚本会先卸旧版再装，仍不行就弹图形向导让你点「安装」。设置和卡片库在 `%APPDATA%\com.meetingcopilot.desktop`，卸载重装不影响。
 
-`v0.1.6` 起安装包里带 `scripts\minutes-to-docx.py`（把纪要 Markdown 转成 Word，只用标准库，用安装目录自带的解释器就能跑），落在 `<安装目录>\scripts\`。用法见 [docs/meeting-minutes.md](docs/meeting-minutes.md)。
+`v0.1.6` 起安装包里带 `scripts\minutes-to-docx.py`（把纪要 Markdown 转成 Word，只用标准库，用安装目录自带的解释器就能跑），落在 `<安装目录>\scripts\`。`v0.1.7` 给它加了输入检查：文件不存在、把目录当文件传、输出目录不存在、不是 UTF-8，都会直接说清楚，不再抛 Python 堆栈。用法见 [docs/meeting-minutes.md](docs/meeting-minutes.md)。
 
 从源码构建（改代码时用）：
 

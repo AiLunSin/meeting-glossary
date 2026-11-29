@@ -3,7 +3,7 @@
     下载并静默安装会议副驾（Meeting Copilot）Windows 安装包。
 
 .DESCRIPTION
-    默认安装 v0.1.5 完整版（自带识别模型与内嵌 Python，装完即可转写）。
+    默认安装 v0.1.7 完整版（自带识别模型与内嵌 Python，装完即可转写）。
     下载后会用 Release 里的 SHA256SUMS.txt 校验，校验不过直接中止，不安装。
 
 .PARAMETER Variant
@@ -11,7 +11,7 @@
     lite = 精简版（约 5 MB，转写要自备 Python 3 + vosk + 模型）
 
 .PARAMETER Version
-    要装的版本号，默认 0.1.5。
+    要装的版本号，默认 0.1.7。
 
 .PARAMETER InstallDir
     安装目录。不填就用安装包默认位置（当前用户的 LocalAppData）。
@@ -25,7 +25,7 @@
 
 .EXAMPLE
     .\install-meeting-copilot.ps1
-    装 v0.1.5 完整版到默认位置。
+    装 v0.1.7 完整版到默认位置。
 
 .EXAMPLE
     .\install-meeting-copilot.ps1 -Variant lite
@@ -36,7 +36,7 @@
     指定安装目录。
 
 .EXAMPLE
-    .\install-meeting-copilot.ps1 -SetupPath 'D:\下载\MeetingCopilot-0.1.5-full-x64-setup.exe'
+    .\install-meeting-copilot.ps1 -SetupPath 'D:\下载\MeetingCopilot-0.1.7-full-x64-setup.exe'
     装本地已有的安装包。
 #>
 #Requires -Version 5.1
@@ -45,7 +45,7 @@ param(
     [ValidateSet('full', 'lite')]
     [string]$Variant = 'full',
 
-    [string]$Version = '0.1.5',
+    [string]$Version = '0.1.7',
 
     [string]$InstallDir,
 
