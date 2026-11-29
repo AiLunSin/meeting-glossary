@@ -122,10 +122,10 @@ bash scripts/test-name-inventory.sh --diff
   - 追溯：AC-B2-OC-04 · spec X1
   - DoD：`git diff --stat` 中既有 capture 文件无"整文件重写"（判定：单文件删除行 > 新增行的 50% 即判失败）；白名单为 `service.rs`、`types.rs`、`capture_ports.rs`、`mod.rs`、`capture_gap_merge.rs`
   - 证据：`git diff --stat -- crates/application/src/capture`
-- [x] **W-00-3.2 标注过期进度数字** · `docs/progress/b2-status.md`
+- [x] **W-00-3.2 标注过期进度数字** · `docs/progress/archive/b2-status.md`
   - 追溯：AC-B2-OC-01 · spec 4.4-4
   - DoD：`b2-status.md` 中被实测推翻的数字（`48 passed`、`265 基线`、`≥320`）逐条追加"已过期，以 b2-offline-closure 实测为准"
-  - 证据：`grep -c "已过期" docs/progress/b2-status.md` ≥ 3
+  - 证据：`grep -c "已过期" docs/progress/archive/b2-status.md` ≥ 3
 
 ---
 

@@ -190,6 +190,8 @@ README 里的动图和截图不是手工截的：`bash scripts/readme-capture/re
 
 ## 文档
 
+完整索引见 [docs/README.md](docs/README.md)，常用的几个：
+
 | 文档 | 内容 |
 |---|---|
 | [DOWNLOAD.md](DOWNLOAD.md) | 下载、编译、首次配置 |
@@ -197,7 +199,8 @@ README 里的动图和截图不是手工截的：`bash scripts/readme-capture/re
 | [docs/dsh-plugin.md](docs/dsh-plugin.md) | DSH 本地插件桥：端点、安全边界与验证记录 |
 | [docs/meeting-minutes.md](docs/meeting-minutes.md) | 用 DSH 把会议转写整理成纪要：口令、骨架、能力边界 |
 | [docs/sdd/](docs/sdd/) | 需求规格、技术方案、任务清单 |
-| [docs/progress/](docs/progress/) | 各批次进度与验收记录（内部台账，随时可能过期） |
+| [docs/progress/](docs/progress/) | 现役台账：`b4-status.md`（事实源）与 `open-items.md`（未完成事项） |
+| [docs/progress/archive/](docs/progress/archive/) | 已完结批次的台账，只存档不再更新 |
 | [docs/compliance/](docs/compliance/) | 许可证复核与归档保留期意见 |
 
 ## 许可证

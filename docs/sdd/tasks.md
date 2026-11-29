@@ -306,11 +306,11 @@ scripts/                      # CI 辅助脚本（分层校验、SBOM、残留�
 - [x] **13.1 OpenAI 兼容网关与结构化输出** — `crates/infrastructure/src/llm/gateway.rs`
   - 追溯 SPEC 6.3/6.4 结构化约束 · DESIGN 2.2.2-E、2.4.1
   - DoD：`InsightExtract`/`Summary`/`CardConclusion`/`MinutesDraft` 四类 JSON Schema 由 `schemars` 生成并与 struct 同源；`complete_structured`/`stream_structured` 均可用；首 token p95 ≤1.2s（可配模型，记录实测值）
-  - 进度（2026-11-21）：已完成，提交 `29102c8`、`73a138a`。四类 Schema 与 struct 同源，一次性/流式均可用；真实端点 30 样本/任务下首 token p95 均 ≤1.2s，`minutes_draft` 稳定性单列跟踪。证据：`docs/progress/b1-status.md` 第 6/7 节
+  - 进度（2026-11-21）：已完成，提交 `29102c8`、`73a138a`。四类 Schema 与 struct 同源，一次性/流式均可用；真实端点 30 样本/任务下首 token p95 均 ≤1.2s，`minutes_draft` 稳定性单列跟踪。证据：`docs/progress/archive/b1-status.md` 第 6/7 节
 - [x] **13.2 超时、限流与 schema 违规降级** — `crates/infrastructure/src/llm/degrade.rs`
   - 追溯 SPEC 4.2-8 · DESIGN 1.2.4、2.1.3(9)
   - DoD：注入超时/429/schema 违规三类故障，系统分别走"重试→降级→规则兜底"，均不 panic、不阻塞采集；`deadline` 到期立即返回
-  - 进度（2026-11-21）：已完成，提交 `29102c8`、`73a138a`。注入式三类故障 14 例全绿，六类失败分类与"重试→降级→规则兜底"均已判定；真实端点 429 观测归 AC-LLM-23（未实测）。证据：`docs/progress/b1-status.md` 第 6 节
+  - 进度（2026-11-21）：已完成，提交 `29102c8`、`73a138a`。注入式三类故障 14 例全绿，六类失败分类与"重试→降级→规则兜底"均已判定；真实端点 429 观测归 AC-LLM-23（未实测）。证据：`docs/progress/archive/b1-status.md` 第 6 节
 - [ ] **13.3 门控离线回放框架** — `crates/application/tests/replay/`
   - 追溯 SPEC 4.4-4 · DESIGN 2.8.2-M0、2.6.1
   - DoD：输入片段集，可离线跑"缺口识别→L1 门控→L2 相关性→出卡"并输出候选/拒绝原因/时延；固定随机种子下结果可复现；支持按平台、版本、场景（字幕/音频）分组回放

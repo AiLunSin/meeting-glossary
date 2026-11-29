@@ -2,7 +2,7 @@
 
 > 口径：本表只列事实与关闭条件，不构成任何能力完成宣称。基线 HEAD `702ac0e`、跟踪文件 **405**、`docs/progress/test-names-before.txt` **365** 行。
 > CI 取证：最近全绿 run **45447235508**（`bda1840`，2026-11-25）8 个 job 全部 `success`（含两个 darwin 任务与 compliance），经 GitHub Actions API 复核；其后 `9121685`、`702ac0e` 的 run 失败（`rust` 三平台与 `feature-coverage`，见 `b4-status.md §59`）。
-> 上游事实源：`docs/progress/b4-status.md` §25.3 / §29.5 / §30、`docs/progress/handoff-2026-11-22-pui.md`、`.codeartsdoer/specs/repo_audit_cleanup/`。
+> 上游事实源：`docs/progress/b4-status.md` §25.3 / §29.5 / §30、`docs/progress/archive/handoff-2026-11-22-pui.md`、`.codeartsdoer/specs/repo_audit_cleanup/`。
 > 审计证据：`.tmp/audit/`（本地产物，未入库）。
 
 ## 0. 状态速览
@@ -131,7 +131,7 @@
 - 门禁复核日志：`.tmp/gates/`（本地，未入库）。
 - Q-01/Q-06 执行日志与指纹：`.tmp/archive/`（本地，未入库）。
 - 未关闭项原文：`docs/progress/b4-status.md` §25.3、§29.5。
-- 交接说明：`docs/progress/handoff-2026-11-22-pui.md`。
+- 交接说明：`docs/progress/archive/handoff-2026-11-22-pui.md`。
 - 平台层实现：`crates/platform-win/src/subtitle.rs`（UIA 字幕）、`crates/platform-win/src/ocr.rs`（OCR 兜底）；提交 `9c6ca08`（2026-11-24）。
 - 本次规格与任务：`.codeartsdoer/specs/repo_audit_cleanup/{spec.md,design.md,tasks.md}`。
 - 本地证据：`.tmp/audit/`（manifest、ledger、record、evidence）。

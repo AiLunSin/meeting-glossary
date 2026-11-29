@@ -3593,3 +3593,54 @@ $md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   #
 - **安装脚本里的默认版本号是硬编码的**，每次发版都要顺手改，否则用户直接跑脚本装到的还是上一版
 - NSIS 卸载器**不删 `asr/`**（内嵌 Python 与模型的 590 个文件会留下）。重装前要么清目录，要么接受残留——残留目录正是 §73 那个 `0x800700AA` 的来源，宁可整目录移走
 - 本地 `py_compile` 的字节码容易被 `git add -A` 顺手带进仓库，`.gitignore` 要提前写
+
+## §78 文档整理：台账归档、specs 工作区移出 git（2026-11-29 21:50 ~ 22:05）
+
+一次纯结构整理，没有改任何判定口径。起因是 `docs/progress/` 里现役台账和已完结批次的记录混在一起，而 `.codeartsdoer/specs/` 有 37 个文件、约 4.3 MB 挂在 git 里，跟 `b2-status.md` 里「本地 SDD 工作区，不入库」的声明自相矛盾。
+
+### §78.1 台账归档
+
+9 个已完结批次的文件移到 `docs/progress/archive/`，内容一字未改：
+
+| 文件 | 是什么 |
+|---|---|
+| `b0-status.md` / `b1-status.md` / `b2-status.md` / `b3-status.md` | 各批次执行状态 |
+| `b2-offline-closure.md` | B2 离线闭合实测（399 passed 等数字的出处） |
+| `b2-24-merge.md` | B2.24 合并判定过程 |
+| `ci-readiness.md` | CI 就绪性与门禁归属裁决 |
+| `handoff-2026-11-22.md` / `handoff-2026-11-22-pui.md` | 两次交接说明 |
+
+留在原地的只有三样：`b4-status.md`（事实源）、`open-items.md`（未完成事项）、`test-names-before.txt`。
+
+### §78.2 为什么 `test-names-before.txt` 没归档
+
+它是裸测试名基线（32 KB），看着像临时产物，但 `.github/workflows/ci.yml` 会断言它存在（`test -s`），并拿 `scripts/test-name-inventory.sh --diff` 跟它比对。挪走必须同步改 CI 与脚本，收益为零——**它不是文档，是 CI 的输入**，归档页里也写了这句。
+
+### §78.3 specs 移出 git
+
+`git rm -r --cached .codeartsdoer/specs` + `.codeartsdoer/.gitignore` 加 `specs/`：仓库瘦 4.3 MB，本地文件一个没删。这与 `b2-status.md` 原来的写法一致，反过来把那句声明从「错的」变回「对的」。
+
+连带影响：`check-b4-gates.sh --rule=doc-plan` 读的是 `.codeartsdoer/specs/b4_gate/spec.md`，新克隆的仓库没有这个文件，该规则会以「必需扫描面缺失」退回 2。CI 只跑 `--rule=zero-transcript`（不碰 specs），本地有该目录时一切照旧；已在脚本里 `SPEC_FILE` 上方注明。
+
+### §78.4 索引与引用
+
+| 动作 | 文件 |
+|---|---|
+| 新增总索引（对外 / 台账 / 规格 / 合规四类 + 四条约定） | `docs/README.md` |
+| 新增归档页（列出 9 个文件各自是什么、现役台账在哪） | `docs/progress/archive/README.md` |
+| README 的「文档」表加索引入口与 archive 一行 | `README.md` |
+| 修正迁移后断掉的路径引用 6 处 | `open-items.md`（2）、`docs/sdd/tasks.md`（2）、`docs/sdd/tasks-b2-offline-closure.md`（2） |
+
+`docs/` 内相对链接做了全量死链扫描（`](xxx.md|png|gif|txt)` 逐条 `test -e`），整理后为 0 条死链。
+
+### §78.5 边界
+
+- 只动了文件位置与索引文字，**任何章节的结论、数字、AC 编号都没改**
+- 归档文件的内容保持原样，含其中已过期的路径与数字（例如 `b0-status.md` 还写着 `specs/` 的具体文件名），读时按「当时」理解
+- 本节之前的 §0 前言里那句「需求/设计基线：`.codeartsdoer/specs/b4_gate/...`」指的是本机工作区；新克隆的仓库不再有该目录，需要时从 `docs/sdd/` 读
+
+### §78.6 教训
+
+- 文档里写「不入库」之前先 `git ls-files` 确认一遍，否则声明和事实会互相打脸，而且一挂就是几个月
+- 「清理」先查反向依赖：这轮三个候选里，两个（CI 基线、门禁用的 spec）都牵着流水线，挪之前必须先看 `grep -rn` 的结果
+- 归档不是删除：路径变了但内容可读，引用补上就能继续追溯
