@@ -82,10 +82,74 @@ function Write-Info {
     Write-Host "   $Text"
 }
 
+# 取 Release 里的小文本（SHA256SUMS.txt）。和下载一样优先走 curl，避开
+# Invoke-WebRequest 在受限网络下的各种毛病。
 function Get-ReleaseText {
     param([string]$Url)
+
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if ($curl) {
+        # 不加 --show-error：失败提示由退出码给出，免得 stderr 撞上 Stop 偏好。
+        $lines = & $curl.Source '-L' '--fail' '--silent' '--ssl-no-revoke' '--connect-timeout' '30' $Url
+        if ($LASTEXITCODE -ne 0) {
+            throw "取 $Url 失败（curl 退出码 $LASTEXITCODE）"
+        }
+        return ($lines -join "`n")
+    }
+
     $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 60
     return $response.Content
+}
+
+# 下载安装包。优先用系统自带的 curl.exe：有进度条、会重试，比 PS 5.1 的
+# Invoke-WebRequest 可靠（后者下大文件既没进度也不一定抛得出错）。
+function Save-RemoteFile {
+    param([string]$Url, [string]$OutFile)
+
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if ($curl) {
+        $curlArgs = @(
+            '-L',
+            '--fail',
+            '--retry', '3',
+            '--retry-delay', '2',
+            '--connect-timeout', '30',
+            # 代理或受限网络下 Windows 的 schannel 常报 CRYPT_E_NO_REVOCATION_CHECK，
+            # 跳过吊销检查；证书链仍然验证，完整性另有 SHA256 兜底。
+            '--ssl-no-revoke',
+            '--progress-bar',
+            '-o', $OutFile,
+            $Url
+        )
+        # 进度条走 stderr，而脚本把 $ErrorActionPreference 设成了 Stop，
+        # 那样每刷一行进度都会被当成终止错误。调用期间临时放宽。
+        $savedPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $curl.Source @curlArgs
+            $exitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $savedPreference
+        }
+        if ($exitCode -ne 0) {
+            throw "下载失败：curl 退出码 $exitCode（网络不通或代理拦截）。"
+        }
+        return
+    }
+
+    Write-Warning '没找到 curl.exe，改用 WebClient 下载，过程中没有进度显示。'
+    $client = New-Object System.Net.WebClient
+    $client.Headers.Add('User-Agent', 'meeting-copilot-installer')
+    try {
+        $client.DownloadFile($Url, $OutFile)
+    }
+    catch {
+        throw "下载失败：$($_.Exception.Message)"
+    }
+    finally {
+        $client.Dispose()
+    }
 }
 
 # 从 SHA256SUMS.txt 里取出目标文件那一行。格式是 "<hash>  <文件名>"。
@@ -166,21 +230,37 @@ else {
     $Url = "$BaseUrl/$FileName"
 
     if (Test-Path -LiteralPath $SetupFile) {
-        Write-Step '发现上次下载的安装包，先校验再决定是否复用'
-        Write-Info $SetupFile
+        # 上次下载被中断会留下半截文件，明显偏小就直接丢掉重下。
+        $leftover = (Get-Item -LiteralPath $SetupFile).Length
+        if ($leftover -lt 1MB) {
+            Write-Step '上次留下的文件不完整，重新下载'
+            Remove-Item -LiteralPath $SetupFile -Force
+        }
+        else {
+            Write-Step '发现上次下载的安装包，先校验再决定是否复用'
+            Write-Info "$SetupFile（$([math]::Round($leftover / 1MB, 1)) MB）"
+        }
     }
-    else {
+    if (-not (Test-Path -LiteralPath $SetupFile)) {
         Write-Step "下载 $FileName"
         Write-Info $Url
-        Write-Host '   完整版约 60 MB，视网络情况可能需要几分钟…'
+        if ($Variant -eq 'full') {
+            Write-Host '   完整版约 60 MB，视网络情况可能要几分钟；下面是进度条，卡住不动才算异常。'
+        }
+        else {
+            Write-Host '   精简版约 5 MB。'
+        }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         try {
-            Invoke-WebRequest -Uri $Url -OutFile $SetupFile -UseBasicParsing -TimeoutSec 1800
+            Save-RemoteFile -Url $Url -OutFile $SetupFile
         }
         catch {
             if (Test-Path -LiteralPath $SetupFile) { Remove-Item -LiteralPath $SetupFile -Force }
-            throw "下载失败：$($_.Exception.Message)`n可以手动从 $BaseUrl 下载后，用 -SetupPath 指定本地文件。"
+            throw "$($_.Exception.Message)`n可以手动从 $BaseUrl 下载，再用 -SetupPath 指定本地文件。"
         }
-        Write-Info '下载完成'
+        $clock.Stop()
+        $mb = [math]::Round((Get-Item -LiteralPath $SetupFile).Length / 1MB, 1)
+        Write-Info "下载完成：$mb MB，用时 $([math]::Round($clock.Elapsed.TotalSeconds, 0)) 秒"
     }
 }
 
@@ -205,7 +285,11 @@ if (-not $SkipVerify) {
 
         if ($expected) {
             if ($expected -ne $actual) {
-                throw "校验不通过，已停止安装。`n期望：$expected`n实际：$actual"
+                # 下到一半断网会留下坏文件，留着下次还会被复用，直接删掉。
+                if (-not $SetupPath -and (Test-Path -LiteralPath $SetupFile)) {
+                    Remove-Item -LiteralPath $SetupFile -Force
+                }
+                throw "校验不通过，已停止安装。`n期望：$expected`n实际：$actual`n不完整的文件已删除，重新运行脚本会再下一次。"
             }
             Write-Info '校验通过'
         }
