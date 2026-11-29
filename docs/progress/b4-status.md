@@ -3042,3 +3042,69 @@ Release 正文最前面加了「本版说明」：这版加插件桥，想用 DS
 - **没有本机安装实测**：`Start-Process -ArgumentList "/S","/D=<目录>"` 返回 `exit=2`，静默安装被拦，没继续折腾；改用 §67.3 的构建链核对。真机安装留给用户点一次确认。
 - 精简版没有转写链路（要自备 Python + vosk），插件桥与转写无关，桥的行为同 §65.3 的结论。
 - 发版没有触发新的 `#[ignore]` 或 IPC 命令面变化：`generate_handler!` 仍是 31 项，桥走 HTTP 不走 IPC。
+
+## §68 v0.1.4 真机安装与启动链路实测（2026-11-29 17:20 ~ 17:40）
+
+§67.5 留的「没有本机安装实测」由本节关闭。过程里撞到一次启动即崩，根因不在 v0.1.4，记在 §68.2，避免以后按「找 version 差异」的方向白跑。
+
+### §68.1 安装结果
+
+- 包：`MeetingCopilot-0.1.4-full-x64-setup.exe`，63,464,314 B，SHA256 `7831aee2…`，与 `v0.1.4` Release 资产一致
+- 落位：`%LOCALAPPDATA%\Meeting Copilot`，`meeting-copilot-desktop.exe` `ProductVersion=0.1.4`，`asr/` 591 文件 / 144.8 MB
+- 注册表 `HKCU\...\Uninstall\Meeting Copilot`：`DisplayVersion=0.1.4`，三项路径均指向新目录
+- 走的是 `scripts/install-meeting-copilot.ps1 -SetupPath <缓存包>`，跳过下载；`-SetupPath` 分支不回查 `SHA256SUMS.txt`，脚本会打印「没有随包校验值，跳过比对」并列出实际值，人工核对即可
+
+### §68.2 首次启动 `0xC0000409` 的结论：安装目录状态坏了，不是版本差异
+
+现象：双击后进程秒退，事件日志 `meeting-copilot-desktop.exe 0.1.4.0` / `c0000409` / 异常数据 `7`（Rust `panic=abort` 的 `__fastfail(7)`）。抓 stderr 得到真正的 panic：
+
+```
+failed to create webview: WebView2 error: WindowsError(Error { code: HRESULT(0x800700AA),
+message: "请求的资源在使用中。" })
+```
+
+排除过程（每步都做了对照）：
+
+| 假设 | 实验 | 结果 |
+|---|---|---|
+| WebView2 运行时坏了 | 用备份的 0.1.0 启动 | 正常出窗口 → 排除 |
+| 两版 Tauri/wry 不同 | 对 `v0.1.0` 与 `v0.1.4` 的 `Cargo.lock` | 同为 tauri 2.12.7 / wry 0.57.3 → 排除 |
+| 有实例占用 user data folder | 清残留 `msedgewebview2.exe` 后重跑 | 仍失败 → 排除 |
+| 目录 ACL 被安装器改松 | `icacls /reset /T`；并给可运行目录反向加同样 ACL | 无用；反向组仍能跑 → 排除 |
+| exe 带 MOTW | 查 `Zone.Identifier` 流 | 两版都没有 → 排除 |
+| 目录名 / 路径触发 | 同名目录、改名、换工作目录 | 均不影响 → 排除 |
+| 目录内容（含 `asr` 591 文件） | 逐个移走 | 只剩 exe 仍失败 → 排除 |
+| **安装目录自身状态** | 同一 exe 复制到**新建目录** | **正常启动、写出描述符** → 成立 |
+
+那个目录是 17:00 前后从 `TSC\.tmp\Program Files Test\Meeting Copilot` 整体 `Move-Item` 过来的（NSIS 曾照着一个带引号、指向 `.tmp` 的陈旧 `InstallLocation` 往那儿装，收尾报 NSIS Error，文件却是完整的）。挪过来就把测试安装期的异常状态一起带过来了，只有重装重建目录才干净。
+
+处理：删掉坏目录，用缓存包重装（`-SetupPath`），新目录启动正常。旧 0.1.0 目录留在 `%LOCALAPPDATA%\Meeting Copilot.0.1.0.bak`（`asr` 只剩脚本，模型已随删除丢失），确认新版可用后可删。
+
+### §68.3 插件桥实测（这次是真机、真端点）
+
+新装实例启动后 `%APPDATA%\com.meetingcopilot.desktop\plugin-bridge.json` 正常生成：
+
+```json
+{ "protocol": 1, "port": 57803, "token": "…", "pid": 20108, "appVersion": "0.1.4", "startedAtMs": … }
+```
+
+`GET /v1/status` 三态都对：
+
+| 请求 | 结果 |
+|---|---|
+| 带 `Authorization: Bearer <token>` | 200，`{"appVersion":"0.1.4","asr":{...},"cards":1,"nowMs":…,"pid":…,"privacy":{...},"protocol":1,"startedAtMs":…}` —— 不含转写原文，符合 §65.2 的口径 |
+| 不带令牌 | 401 |
+| 带 `Origin: http://evil.example` | 403 |
+
+进程健在时端口可连、描述符每次启动重新生成；正常退出会删描述符（本次验证是超时强杀，故残留一份，已手动删除）。
+
+### §68.4 脚本修复：`cf8877a`
+
+- 默认显式传 `/D=%LOCALAPPDATA%\Meeting Copilot`，不再让安装器照注册表里的旧 `InstallLocation` 自行决定落点
+- `Find-InstalledExe` 读 `InstallLocation` 时去引号、改 `Path.Combine`、单条坏数据 `continue`（NSIS 写进去的值带引号，`Join-Path` 会把它当成盘符 `"C`，报「名为 C 的驱动器不存在」）
+- 「确认安装结果」整段 `try/catch`，核对失败只警告，不再让一次成功的安装看起来像失败
+
+### §68.5 仍未覆盖
+
+- DSH 侧真实渲染（左栏开关、齿轮弹窗）仍只有 `test/smoke.mjs` 的 20 条断言，没在真实 DSH 宿主里点过
+- 精简版装后仍需自备 Python + vosk 才能转写；桥与转写无关
