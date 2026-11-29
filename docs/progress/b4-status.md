@@ -3241,3 +3241,62 @@ message: "请求的资源在使用中。" })
 - **DSH 里那一步（模型读转写、按骨架写纪要）没跑**：这一步由 DSH 的模型完成，我这边没有等价的调用入口。链路两端都验过，中间这段只能由用户在 DSH 里跑一次
 - 识别质量：见 §71.2，素材不是中文会议
 - docx 在 Word 里打开：本机仍无 Word/WPS，只有 python-docx 的结构校验
+
+## §72 v0.1.5 增量性与发布包核验（2026-11-29 18:40 ~ 19:20）
+
+用户要求确认这一版是增量（旧功能不能坏），测好之后再验发布出来的包。结论：**是增量，旧功能全部保留**；发布包完整性与安装正确性有 CI 证据，但本机装不了（见 §72.4）。
+
+### §72.1 改动范围：只加不改
+
+`v0.1.4..v0.1.5` 的产品代码只动了三处，其余是文档、版本号和新增脚本：
+
+| 文件 | 改动性质 |
+|---|---|
+| `plugin_bridge/http.rs` | 加 `before` 参数与 `from`/`to`/`hasMore` 三个返回字段，原有语义不变 |
+| `plugins/.../index.js`、`client.js` | 工具加 `before` 入参、404 提示文案 |
+| `scripts/minutes-to-docx.py` | 新文件，不参与安装包 |
+
+IPC 命令面核对：`main.rs` 里 `ipc::` 引用数两版都是 44，没有增删。桥的路由表只加参数不加路径。
+
+### §72.2 全量回归
+
+| 项 | 结果 |
+|---|---|
+| `cargo test --workspace` | **1115 passed / 0 failed / 12 ignored**，62 个套件全 ok，rc=0 |
+| `cargo fmt --all --check` | rc=0 |
+| `cargo clippy --workspace --all-targets --exclude meeting-copilot-desktop -- -D warnings` | rc=0 |
+| desktop 单包 clippy（`llm-https`，全 target） | 之前已 rc=0，本轮未回退 |
+| 插件冒烟 `test/smoke.mjs` | 23 passed / 0 failed |
+| 七道合规门禁（零转录、采集离线、G2 宣称、文档密钥、UI 集成、mac 范围、B3） | 全 rc=0 |
+| `scan-secrets.sh` | PASS，0 命中 |
+
+### §72.3 新旧混搭兼容
+
+新的插件配旧的桌面（用户机器上现在就是 0.1.4），逐个端点打过去：
+
+| 端点 | 旧桥（0.1.4）返回 | 新桥（0.1.5）返回 |
+|---|---|---|
+| `/v1/transcript?limit=2` | `lines`、`total` | `lines`、`total`、`from`、`to`、`hasMore` |
+| 同上 + `before=5` / `before=0` | **200，忽略参数，仍返回尾巴**，不报错 | 按 `before` 取早一段 |
+| `/v1/status`、`/v1/cards`、`/v1/settings`、`/v1/asr/status` | 字段完全一致 | 字段完全一致 |
+
+也就是说：只装插件不升级桌面，分页会静默退化成「只能拿尾巴」，不会 400/404。卡片库跨版本读到了同一张卡（1 张），凭据与设置不受影响。
+
+### §72.4 发布包核验：能验的都验了，装这一步本机做不了
+
+| 项 | 结果 |
+|---|---|
+| 下载 | Release 的 full / lite 两个包重新下载，full 中途断过一次，用 Range 续传到 63,454,180 B |
+| SHA256 | 两个包与 `SHA256SUMS.txt` 逐字节一致 |
+| PE 版本 | 两个安装包 `ProductVersion=0.1.5`、`FileDescription=Meeting Copilot` |
+| 签名 | `NotSigned`——沿用 §67 的现状，未配证书 |
+
+**本机装不了**：`<setup>.exe /S /D=<目录>` 与 `/S` 单独跑都直接 `exit=2`，连无参数运行（应弹 GUI）也是 `exit=2`，说明进程在执行前就被安全策略拦下，不是 NSIS 的返回码。所以「装到机器上跑一遍」这一步仍只能由用户在桌面会话里做。
+
+替代证据：release 流水线自带 `smoke install`——在干净 Windows runner 上真静默安装打出来的包，断言 `meeting-copilot-desktop.exe`、`asr/stream_asr.py` 存在，full 版再断言 `asr/python/python.exe` 与模型目录，并真加载一次模型。run 46251122199 的 `windows (full)`、`windows (lite)` 都是 success。
+
+另外：本地按同一 commit 编出来的 exe 与 tag 里的 Rust/插件代码逐字节同源（`git diff v0.1.5 HEAD` 只剩两个脚本），而这份 exe 已经在 §71 里跑过真实音频、分页和纪要链路。
+
+### §72.5 顺带发现的一个缺口
+
+`scripts/minutes-to-docx.py` 不在安装包里。装了应用但没有仓库目录的用户，做不了「纪要转 Word」——脚本得自己找地方放。要让它自包含，得把该脚本加进 `tauri.conf.json` 的 resources 并重发一版；本轮没做，因为用户当前的用法是跑仓库里的脚本。
