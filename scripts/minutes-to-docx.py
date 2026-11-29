@@ -101,13 +101,13 @@ STYLES = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </w:styles>"""
 
 
-def runs(text, bold=False, mono=False):
+def runs(text, bold=False, mono=False, italic=False):
     """把一段文本切成 run，处理 **粗体** 和 `等宽`。"""
     out = []
     for piece in re.split(r'(\*\*[^*]+\*\*|`[^`]+`)', text):
         if not piece:
             continue
-        is_bold, is_mono = bold, mono
+        is_bold, is_mono, is_italic = bold, mono, italic
         body = piece
         if piece.startswith('**') and piece.endswith('**') and len(piece) > 4:
             body, is_bold = piece[2:-2], True
@@ -119,13 +119,23 @@ def runs(text, bold=False, mono=False):
             props += '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>'
         if is_bold:
             props += '<w:b/>'
+        if is_italic:
+            props += '<w:i/>'
         out.append(f'<w:r><w:rPr>{props}</w:rPr><w:t xml:space="preserve">{escape(body)}</w:t></w:r>')
     return ''.join(out)
 
 
-def paragraph(text, style=None, bold=False):
+def paragraph(text, style=None, bold=False, italic=False):
     ppr = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style else ''
-    return f'<w:p>{ppr}{runs(text, bold=bold)}</w:p>'
+    return f'<w:p>{ppr}{runs(text, bold=bold, italic=italic)}</w:p>'
+
+
+def quote(text):
+    """引用块：缩进 + 斜体，不把 > 原样打出来。"""
+    return (
+        '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:ind w:left="420"/></w:pPr>'
+        f'{runs(text, italic=True)}</w:p>'
+    )
 
 
 def bullet(text, level=0, ordered=False):
@@ -175,6 +185,15 @@ def convert(markdown):
     lines = markdown.replace('\r\n', '\n').split('\n')
     blocks = []
     index = 0
+
+    # 跳过 YAML frontmatter：那是给 Obsidian 的元数据，不该出现在文档正文里
+    head = next((i for i, line in enumerate(lines) if line.strip()), None)
+    if head is not None and lines[head].strip() == '---':
+        for close in range(head + 1, len(lines)):
+            if lines[close].strip() == '---':
+                index = close + 1
+                break
+
     while index < len(lines):
         line = lines[index]
         stripped = line.strip()
@@ -191,6 +210,13 @@ def convert(markdown):
                 rows.append(split_row(lines[index]))
                 index += 1
             blocks.append(table(rows))
+            continue
+
+        if stripped.startswith('>'):
+            body = stripped.lstrip('>').strip()
+            if body:
+                blocks.append(quote(body))
+            index += 1
             continue
 
         match = re.match(r'^(#{1,3})\s+(.*)$', stripped)

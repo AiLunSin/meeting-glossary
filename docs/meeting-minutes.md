@@ -60,6 +60,8 @@ source: 会议副驾
 ```
 
 `scripts/minutes-to-docx.py` 用标准库拼 OOXML，不依赖 python-docx，所以会议副驾自带的解释器就能跑。
+它会跳过文件开头的 YAML frontmatter（那是给 Obsidian 的元数据，不该进正文），`>` 引用块渲染成缩进斜体，
+`- [ ]` / `- [x]` 渲染成 ☐ / ☑。
 
 ## 骨架
 
