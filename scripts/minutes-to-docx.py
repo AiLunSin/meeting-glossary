@@ -203,7 +203,12 @@ def convert(markdown):
         match = re.match(r'^(\s*)[-*+]\s+(.*)$', line)
         if match:
             level = min(len(match.group(1)) // 2, 2)
-            blocks.append(bullet(match.group(2).strip(), level))
+            body = match.group(2).strip()
+            # Obsidian 的任务语法：- [ ] / - [x] 画成方框，别把方括号原样打出来
+            task = re.match(r'^\[([ xX])\]\s+(.*)$', body)
+            if task:
+                body = ('☑ ' if task.group(1).lower() == 'x' else '☐ ') + task.group(2)
+            blocks.append(bullet(body, level))
             index += 1
             continue
 

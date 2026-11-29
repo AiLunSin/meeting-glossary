@@ -2,6 +2,20 @@
 
 这里说的「纪要」是**摘要文档**，不是转写全文。全文仍只留在会议副驾进程内存里，退出即清空；落到磁盘上的只有模型整理后的结论。
 
+## 存到哪儿
+
+默认写进 Obsidian vault，而不是随便找个文件夹：
+
+```
+C://Users//11403//Desktop//minddata//会议纪要//
+```
+
+这是本机的 vault，`Obsidian.lnk` 指向 `D://ob//Obsidian//Obsidian.exe`。注意 `.lnk` 不在 vault 里，
+它只是启动器；vault 就是 `Desktop\minddata` 这个目录本身。
+
+vault 已经有 `会议纪要/会议纪要总览.md`，里面用 Dataview 汇总了所有纪要、按月的场数、以及没做完的待办。
+新纪要按同一套 frontmatter 写进去，总览页会自动收录，不用手工维护目录。
+
 ## 前提
 
 - 会议副驾桌面应用在运行，插件桥已起（`%APPDATA%\com.meetingcopilot.desktop\plugin-bridge.json` 存在）
@@ -11,26 +25,56 @@
 ## 直接粘贴的口令
 
 ```
-读会议副驾的转写，整理成这次会议的纪要。
+读会议副驾的转写，整理成这次会议的纪要，写进我的 Obsidian。
 
 1. 先调 meeting_transcript，action=read，limit=200，拿到 index、text、atMs
 2. 如果 hasMore 是 true，说明还有更早的句子：用这次返回的 from 当 before 再读一次，
    重复到 hasMore 为 false。所有分页的句子按 index 拼起来，这才是整场会议
 3. 只写转写里出现过的内容。转写里没有的项目写「未涉及」，不要用常识补齐，也不要推测谁说了什么
-4. 写成 Markdown 存到 会议纪要/YYYY-MM-DD-HHmm-主题.md，时间用首句和末句的 atMs 换算成本地时间
-5. 转 Word：用会议副驾自带解释器跑脚本（路径按你的安装位置），失败就把 md 留着并告我原因
-   "%LOCALAPPDATA%\Meeting Copilot\asr\python\python.exe" scripts/minutes-to-docx.py 会议纪要/xxx.md 会议纪要/xxx.docx
+4. 写到 C://Users//11403//Desktop//minddata//会议纪要//YYYY-MM-DD 主题.md
+   frontmatter 照下面这份，时间用首句和末句的 atMs 换算成本地时间，lines 填读到的句数
+5. 术语写 **加粗**；只有当 vault 里确实有同名笔记时才用 [[双链]]，不要为了好看造空链接
 6. 最后调 meeting_save_card，把 3~5 个关键术语各存一张卡（word + 一句话结论）；这步失败不影响纪要
 ```
 
-第 5 步里的 `scripts/minutes-to-docx.py` 在仓库里。它只用 Python 标准库，不依赖 python-docx，
-所以直接用会议副驾打包时带的解释器就能跑，不需要另外装东西。
+frontmatter：
+
+```yaml
+---
+tags: [会议纪要, YYYY-MM]
+date: YYYY-MM-DD
+start: YYYY-MM-DD HH:mm
+end: YYYY-MM-DD HH:mm
+lines: N
+source: 会议副驾
+---
+```
+
+写完在 Obsidian 里直接就能看到，`会议纪要总览.md` 的 Dataview 会自动收进去——它是按目录和
+`date` 字段查的，不需要改索引。
+
+要 Word 的话再补一步，输出**放在 vault 外面**，别把二进制塞进笔记库：
+
+```
+"%LOCALAPPDATA%\Meeting Copilot\asr\python\python.exe" scripts/minutes-to-docx.py <纪要.md> <导出目录>\<同名>.docx
+```
+
+`scripts/minutes-to-docx.py` 用标准库拼 OOXML，不依赖 python-docx，所以会议副驾自带的解释器就能跑。
 
 ## 骨架
 
 固定用这一份，好处是同一场会议前后几次生成的文档能对齐着看：
 
 ```markdown
+---
+tags: [会议纪要, 2026-11]
+date: 2026-11-29
+start: 2026-11-29 15:02
+end: 2026-11-29 15:47
+lines: 186
+source: 会议副驾
+---
+
 # <主题> 会议纪要
 
 - 时间：<首句> ~ <末句>（共 N 句）
@@ -46,13 +90,17 @@
 - （没定人、没定时间的，标出来）
 
 ## 待办
-| 事项 | 负责人 | 时间 | 依据（转写原句） |
-| --- | --- | --- | --- |
+
+- [ ] 事项（负责人，2026-12-05）
+- [ ] 事项（未定人）
 
 ## 未解决的分歧
 
 ## 提到的数字与专有名词
 ```
+
+待办用 `- [ ]` 任务语法，不要用表格：Obsidian 的任务面板和总览页的 `TASK` 查询只认复选框，
+表格里的待办在 Obsidian 这边是死数据。依据（转写原句）写在任务行的缩进里，不占主行。
 
 ## 三条硬约束
 
