@@ -3131,3 +3131,71 @@ message: "请求的资源在使用中。" })
 
 - 改 `plugins/meeting-copilot-dsh/index.js`（宿主侧）后必须重启 DSH 才生效；只改 `client.js` 刷新页面就够。两者不要混着推断
 - 判断「路由存在与否」不要看界面表现，直接 `curl -H "x-meeting-copilot: 1" 127.0.0.1:<DSH端口>/meeting-copilot/<path>`；DSH 端口从 `Get-NetTCPConnection -OwningProcess <DeepSeek Harness PID>` 拿
+
+## §70 转写分页与纪要转 Word（2026-11-29 18:00 ~ 18:35）
+
+用户提的用法是「DSH 把会议总结成文档」。落地时发现转写接口只能取最近 200 句，长会没法整场总结，所以这轮补了分页，另加一个不依赖第三方库的 md→docx 脚本。
+
+### §70.1 转写分页
+
+`/v1/transcript` 新增 `before`（不含的上界，按 `index`），返回补 `from` / `to` / `hasMore`：
+
+| 请求 | 返回 |
+|---|---|
+| `limit=200` | `from=401 to=600 hasMore=true` |
+| `limit=200&before=401` | `from=201 to=400 hasMore=true` |
+| `limit=200&before=201` | `from=1 to=200 hasMore=false` |
+
+- 单次仍是 200 句上限，没动；变的是可以按 `from` 一轮轮往前翻
+- `before=0` 返回空页 + `hasMore=false`，不当错误
+- 保留原语义：不给 `before` 就是尾巴。`hasMore` 同时告诉调用方「还有更早的没给」
+- 内存上限 `TranscriptLog::MAX_LINES = 600` 没动，所以能覆盖的上限仍是约 50~150 分钟；再早的取不回，这是取舍不是缺陷
+
+插件侧 `meeting_transcript` 的 `read` 透出 `before`，返回带三个分页字段，渲染时提示下一轮用哪个 `before`。空页时不返回 `from` / `to`——schema 里它们是可选的，给 `null` 会被判成类型错误。
+
+### §70.2 纪要转 Word
+
+新增 `scripts/minutes-to-docx.py`，只用标准库拼 OOXML（docx 就是个 zip），不依赖 python-docx。这样可以直接用安装目录自带的 `asr/python/python.exe`（3.11.9）跑，用户不用装任何包。
+
+支持标题 1~3、有序/无序列表、表格、行内粗体与等宽；不支持图片、脚注、嵌套表格。
+
+踩到的两处 OOXML 规范细节（Word 对元素顺序敏感）：
+- `w:pPr` 里 `spacing` 必须排在 `ind` 前面
+- `w:rPr` 里 `rFonts` 必须排在 `b` 前面
+
+验证方式：本机既没 Word 也没 WPS，没法真打开。改用 python-docx 独立解析产物做交叉校验——它按 OPC 包结构严格读，能读出来且标题样式、表格行列、粗体 run 都对得上，说明包结构和样式引用没问题。**「在 Word 里打开」这一步仍未取证**。
+
+### §70.3 台账踩了零转录门禁
+
+`2b73af8`（纯文档提交）的 CI 在 compliance 上失败，功过不在文档内容，在写法：`b4-zero-transcript` 规则扫 `b4-status.md`，禁 URL、Key、鉴权头字面、模型名、请求标识。§68/§69 里写的完整端点地址、鉴权头字面、模型名一共命中 4 处。
+
+改法是把台账里的端点写成「主机:端口 + 路径」，鉴权写成「带令牌（Authorization 头）」，去掉模型名的完整写法。本地七道合规门禁复跑全 rc=0，`ca5f27b` 的 CI 已 success。
+
+**这条以后要记着**：往 `b4-status.md` 写排查记录时，别贴完整地址、完整请求头、模型全名。
+
+### §70.4 发布
+
+| 项 | 值 |
+|---|---|
+| 桌面 `v0.1.5` | 提交 `aa87d96`；run 46251122199 的 plan / lite / full / publish 全 success |
+| full | 63,454,180 B，SHA256 `5cb4aca6…` |
+| lite | 5,169,842 B，SHA256 `31b237c0…` |
+| 插件 `dsh-plugin-v0.3.1` | `meeting-copilot-dsh-0.3.1.zip`，18,479 B，SHA256 `8e933283…` |
+
+版本号按 §64.1 那套位置同步到 0.1.5：workspace 一处、`app` 的五个 path 依赖、四个 crate、`tauri.conf.json`、`package.json` + lock 顶层、`Cargo.lock` 六条工作区包。`Cargo.lock` 里剩下的 3 处 0.1.4 属于外部包（inout / tao-macros / unarray），不动。
+
+旧资产一个没动：`v0.1.4`、`v0.1.3` 各 3 个资产，`dsh-plugin-v0.3.0` 1 个，均非草稿。
+
+### §70.5 验证
+
+- 桥单测 `27 passed`（新增 3 条：往前翻页、`before=0` 空页、整场读完 `hasMore=false`）
+- 插件冒烟 `23 passed`（新增 3 条：分页字段透出、`before` 透传、翻页提示）
+- `cargo fmt --check`、desktop clippy `-D warnings`、`scan-secrets.sh`、七道合规门禁 全 rc=0
+- 分页契约与 docx 产物都用真实调用核过，不是只看单测
+
+### §70.6 仍未覆盖
+
+- **没有真实会议整场跑一遍**：分页逻辑靠假数据（3 行、600 行边界）验的，真实长会的句子密度、切句质量没验
+- **docx 没在 Word 里打开过**：本机无 Word/WPS，只有 python-docx 的结构校验
+- 纪要的**质量**（骨架合不合口味、详略、待办抽取准不准）完全没验，需要一场真会
+- 有序列表在 docx 里是手打序号，不是 Word 自动编号；改内容要自己调号
