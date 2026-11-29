@@ -59,8 +59,16 @@ source: 会议副驾
 
 ```powershell
 $app = "$env:LOCALAPPDATA\Meeting Copilot"
-& "$app\asr\python\python.exe" "$app\scripts\minutes-to-docx.py" <纪要.md> <导出目录>\<同名>.docx
+$md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   # ← 换成你自己的文件
+& "$app\asr\python\python.exe" "$app\scripts\minutes-to-docx.py" "$md" "$env:USERPROFILE\Documents\周会.docx"
 ```
+
+两个容易踩的点：
+
+- **路径带空格必须加引号**，否则 PowerShell 会把它拆成多个参数。所以上面用变量装路径，变量在引号里展开最省事
+- **只写文件名时，脚本在「当前目录」找它**，不是在建表所在目录找。写全路径，或者先 `cd` 过去
+
+跑完它会打印最终文件路径。路径写错时给的是中文提示，不是原始报错堆栈——比如把占位符「会议纪要.md」照抄进去，会直接告诉你「找不到输入的 Markdown」并提示加引号。
 
 仓库里的 `scripts/minutes-to-docx.py` 是同一份源文件，改完会在下次构建时打进包。它用标准库拼 OOXML，
 不依赖 python-docx，所以会议副驾自带的解释器就能跑。它会跳过文件开头的 YAML frontmatter（那是给 Obsidian
