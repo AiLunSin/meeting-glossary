@@ -25,7 +25,9 @@
 
 | 文档 | 内容 |
 |---|---|
-| [sdd/spec.md](sdd/spec.md) | 产品级需求规格（含平台处置条款，`check-mac-scope.sh` 会核对）。**不含** `AC-B4-xx` 验收条款——那套编号定义在本地 SDD 工作区，不入库，见 `progress/b4-status.md` 开头的阅读提示 |
+| [sdd/spec.md](sdd/spec.md) | 产品级需求规格（含平台处置条款，`check-mac-scope.sh` 会核对）。**不含** `AC-B4-xx`，验收条款见下面的 `.codeartsdoer` 两条 |
+| [../.codeartsdoer/specs/b4_gate/spec.md](../.codeartsdoer/specs/b4_gate/spec.md) | **B4 验收条款**：`AC-B4-01~130` 的定义与判据，台账里那些编号都指这里 |
+| [../.codeartsdoer/specs/b4_gate/requirements.md](../.codeartsdoer/specs/b4_gate/requirements.md) | B4 需求矩阵：条款与实现落点的对照 |
 | [sdd/design.md](sdd/design.md) | 技术方案 |
 | [sdd/tasks.md](sdd/tasks.md) | 任务清单与逐项进度 |
 | [sdd/tasks-b2-offline-closure.md](sdd/tasks-b2-offline-closure.md) | B2 离线闭合的任务级记录 |

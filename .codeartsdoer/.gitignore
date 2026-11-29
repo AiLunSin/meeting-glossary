@@ -1,3 +1,10 @@
 temp/
 .codebase/
-specs/
+# SDD 工作区默认不入库（37 个文件约 4.3 MB，属于过程产物）。
+# 例外：B4 的验收条款与需求矩阵是判定依据 —— 台账里的 AC-B4-xx 全靠它们定义，
+# 不入库的话新克隆无法核对任何一条验收，故单独放行这两个文件。
+specs/*
+!specs/b4_gate/
+specs/b4_gate/*
+!specs/b4_gate/spec.md
+!specs/b4_gate/requirements.md

@@ -1,6 +1,6 @@
 # B4 门控 · P0 进度与取证（W-B4-2 ~ W-B4-8）
 
-> 阅读提示：§1 写的需求/设计基线 `.codeartsdoer/specs/` 是本机 SDD 工作区，自 2026-11-29 起不入库（§78.3）。`docs/sdd/` 是产品级需求与方案，**不含** B4 的验收条款；本台账引用的 `AC-B4-xx` 定义在原 `b4_gate/spec.md` 里，新克隆的仓库没有这个文件，追溯只能查本机工作区或提交 `11845ae` 之前的 git 历史。
+> 阅读提示：§1 写的需求/设计基线在 `.codeartsdoer/specs/b4_gate/`。其中 `spec.md`（验收条款）与 `requirements.md`（需求矩阵）是判定依据，**已单独入库**；同目录的 `design.md`/`tasks.md` 与其余 specs 子目录属过程产物，不入库。`docs/sdd/` 是产品级需求与方案，**不含** B4 验收条款，别拿它核对 `AC-B4-xx`。
 
 ## §1 阶段与基线
 
@@ -3620,7 +3620,7 @@ $md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   #
 
 ### §78.3 specs 移出 git
 
-`git rm -r --cached .codeartsdoer/specs` + `.codeartsdoer/.gitignore` 加 `specs/`：仓库瘦 4.3 MB，本地文件一个没删。这与 `b2-status.md` 原来的写法一致，反过来把那句声明从「错的」变回「对的」。
+`git rm -r --cached .codeartsdoer/specs` + `.codeartsdoer/.gitignore` 加 `specs/`：仓库瘦 4.3 MB，本地文件一个没删（**后来的部分回退见 §78.8：净瘦约 3.8 MB**）。这与 `b2-status.md` 原来的写法一致，反过来把那句声明从「错的」变回「对的」。
 
 连带影响：`check-b4-gates.sh --rule=doc-plan` 读的是 `.codeartsdoer/specs/b4_gate/spec.md`，新克隆的仓库没有这个文件，该规则会以「必需扫描面缺失」退回 2。CI 只跑 `--rule=zero-transcript`（不碰 specs），本地有该目录时一切照旧；已在脚本里 `SPEC_FILE` 上方注明。
 
@@ -3639,7 +3639,7 @@ $md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   #
 
 - 只动了文件位置与索引文字，**任何章节的结论、数字、AC 编号都没改**
 - 归档文件的内容保持原样，含其中已过期的路径与数字（例如 `b0-status.md` 还写着 `specs/` 的具体文件名），读时按「当时」理解
-- 本节之前的 §0 前言里那句「需求/设计基线：`.codeartsdoer/specs/b4_gate/...`」指的是本机工作区；新克隆的仓库不再有该目录，需要时从 `docs/sdd/` 读
+- 本节之前的 §0 前言里那句「需求/设计基线：`.codeartsdoer/specs/b4_gate/...`」指的是本机工作区；新克隆的仓库不再有该目录，需要时从 `docs/sdd/` 读（**此条已被 §78.8 更正**：`b4_gate` 的 spec 与 requirements 已重新入库，且 `docs/sdd/` 不含 AC-B4）
 
 ### §78.6 教训
 
@@ -3658,4 +3658,22 @@ $md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   #
 | `docs/progress/archive/README.md` | 标题写「没进归档的两个文件」，正文讲了三个 | 改成三个，并拆出「能不能动」一列，讲清前两个现役、第三个是 CI 输入 |
 | `docs/README.md` 规格表 | 把 `sdd/spec.md` 称作「需求规格」，容易让人以为 `AC-B4-xx` 在那里；实际它一条 AC-B4 都没有（203 条全在 `b4_gate/spec.md`） | 标明「产品级需求规格，不含 AC-B4」，并把 AC 的追溯路径指到本节前言 |
 
-顺带在本文件开头加了一段阅读提示：`§1` 引用的 `.codeartsdoer/specs/` 已不入库，`AC-B4-xx` 的定义在仓库里查不到，只能回本机工作区或 `11845ae` 之前的提交。**这是把缺口写明，不是补上缺口**——AC 定义是否要重新入库，另作决定。
+顺带在本文件开头加了一段阅读提示：`§1` 引用的 `.codeartsdoer/specs/` 已不入库，`AC-B4-xx` 的定义在仓库里查不到，只能回本机工作区或 `11845ae` 之前的提交。**这是把缺口写明，不是补上缺口**——AC 定义是否要重新入库，另作决定（决定见 §78.8）。
+
+### §78.8 部分回退：b4_gate 的 spec 与 requirements 重新入库（2026-11-29 22:25）
+
+复审时发现 §78.3 的手段过头了：`docs/sdd/spec.md` 里**一条 `AC-B4` 都没有**（`grep -c "AC-B4-"` = 0），203 条验收条款全在 `.codeartsdoer/specs/b4_gate/spec.md`。把它们一起移出仓库，等于让新克隆无法核对台账里的任何一条验收，`--rule=doc-plan` 也随之失效——这不是「瘦身」，是把判定依据藏起来了。
+
+用户裁决：**只把 `b4_gate` 的 `spec.md`（245 KB）与 `requirements.md`（221 KB）放回来**，其余 35 个文件（含同目录的 `design.md`/`tasks.md`）继续不入库。净瘦从 4.3 MB 降到约 3.8 MB。
+
+| 项 | 改法 |
+|---|---|
+| `.codeartsdoer/.gitignore` | 由整目录忽略 `specs/` 改为 `specs/*` + 逐级放行：`!specs/b4_gate/`、`!specs/b4_gate/spec.md`、`!specs/b4_gate/requirements.md` |
+| 校验 | `git check-ignore -v` 三条：spec.md 与 requirements.md 命中的是 `!` 放行行，`design.md` 仍命中忽略行 |
+| `docs/README.md` 规格表 | 加两行指向这两个文件，并把 `sdd/spec.md` 的说明改成「不含 AC-B4，验收条款见下两条」 |
+| 本文件开头阅读提示 | 由「新克隆查不到」改为「spec 与 requirements 已入库，design/tasks 仍不入库」 |
+| `check-b4-gates.sh` 注释 | 由「doc-plan 在新克隆退回 2」改为「标准克隆上可用」 |
+
+§78.5 与 §78.7 里相应两句已就地加上「见 §78.8」的更正指针，原句保留。
+
+**教训**：笼统的「工作区不入库」会顺手带走判定依据。区分标准不是「是不是过程产物」，而是**离开它还能不能判定**——验收条款、需求矩阵属于后者，设计稿与任务清单属于前者。

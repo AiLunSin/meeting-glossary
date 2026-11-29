@@ -30,8 +30,8 @@ APP_SETTINGS_DIR="crates/application/src/settings"
 PROACTIVE_APP_DIR="crates/application/src/proactive"
 FEEDBACK_REPO="crates/infrastructure/src/store/repo/feedback.rs"
 PLATFORM_STORE="crates/platform-win/src/secure_store.rs"
-# 只有 --rule=doc-plan 用得到；specs 工作区自 2026-11-29 起不入库（.codeartsdoer/.gitignore），
-# 新克隆的仓库里没有这个文件，doc-plan 会以「必需扫描面缺失」退回 2。CI 不跑这一条规则。
+# 只有 --rule=doc-plan 用得到。specs 工作区整体不入库，但 b4_gate 的 spec.md / requirements.md
+# 是验收条款与需求矩阵，已从 .codeartsdoer/.gitignore 里单独放行（2026-11-29），所以这条规则在标准克隆上可用。
 SPEC_FILE=".codeartsdoer/specs/b4_gate/spec.md"
 RECORD_WHITELIST="schema_version trace_id session_id candidate_ref insight_ref trigger per_stage decision stopped_at budget_remaining cooldown_until_ms authorization_status skipped_stages decided_at_ms"
 
