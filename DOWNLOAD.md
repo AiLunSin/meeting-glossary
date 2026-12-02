@@ -214,11 +214,13 @@ cargo build -p meeting-copilot-desktop --features llm-https
 
 - `npm ci` 安装前端依赖，`npm run build` 生成界面文件。
 - `cargo build ... --features llm-https` 编译桌面程序，并**启用真实网络传输**。
-- **只改过前端、界面却没变**：Tauri 把界面文件在编译期压进 exe，个别情况下增量编译会继续用旧资源。最稳的做法是用仓库自带脚本一次做完（构建前端 → 清桌面 crate → 重编）：
+- **只改过前端、界面却没变**：Tauri 把界面文件在编译期压进 exe，个别情况下增量编译会继续用旧资源。最稳的做法是用仓库自带脚本一次做完（构建前端 → 清桌面 crate → 重编）。脚本是 `.sh`，要在 **Git Bash** 里执行，PowerShell 里直接跑会找不到 `bash`：
 
 ```bash
 bash scripts/build-desktop.sh
-```不加这个参数，AI 释义和联网查会提示"未启用传输"。
+```
+
+- 不加 `--features llm-https` 时，AI 释义和联网查会提示"未启用传输"。
 - 第一次编译会下载大量 Rust 依赖，屏幕会滚动很久，属于正常现象；不要中途关窗口。
 - 如果 PowerShell 报 `npm.ps1 无法加载，因为在此系统上禁止运行脚本`，把上面的 `npm` 换成 `npm.cmd`，或先执行：
 

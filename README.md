@@ -11,7 +11,27 @@ Windows 10/11 · 实时转写在你自己的电脑上跑 · 只有你点的那�
   <img src="https://img.shields.io/badge/rust-1.89%2B-000000" alt="Rust">
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB" alt="Tauri">
   <img src="https://img.shields.io/badge/React-19-61DAFB" alt="React">
+  <a href="https://github.com/AiLunSin/meeting-glossary/releases/latest"><img src="https://img.shields.io/github/v/release/AiLunSin/meeting-glossary?label=release" alt="Release"></a>
+  <a href="https://github.com/AiLunSin/meeting-glossary/issues"><img src="https://img.shields.io/badge/issues-welcome-7057ff" alt="Issues"></a>
 </p>
+
+<p>
+  <a href="https://github.com/AiLunSin/meeting-glossary/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Windows%20x64%20installer-2ea44f?style=for-the-badge" alt="下载 Windows 安装包">
+  </a>
+</p>
+
+## 三步装好（不用配环境）
+
+不用装 Python、Node、Rust，也不用注册账号：
+
+1. 打开 [最新 Release](https://github.com/AiLunSin/meeting-glossary/releases/latest)，下载 `MeetingCopilot-*-full-x64-setup.exe`（约 60 MB，装完就能转写）。
+2. 双击安装。安装包没有代码签名，Windows 会拦一次：点 **更多信息 → 仍要运行**。
+3. 打开「会议副驾」，进会议，点 **开始实时转写**。
+
+到这一步已经能用了：转写在本机跑，不填任何 Key 也不影响。想用 AI 释义、联网查、AI 提醒，再按 [DOWNLOAD.md 第 5 节](DOWNLOAD.md#5-首次配置) 填 Key。
+
+> 不想手动下载：把仓库拉到本地后执行 `scripts\install-meeting-copilot.ps1`，脚本会自动下载、核对 SHA256、静默安装；双击 `scripts\install-meeting-copilot.cmd` 效果一样。细节见「安装」。
 
 ![在转写里选中一句话，查意思，再生成卡片](docs/assets/demo.gif)
 
@@ -87,8 +107,8 @@ Windows 10/11，WebView2 一般系统自带。安装包在 [Releases](https://gi
 不想手动下载再点安装程序的话，用仓库里的脚本，它会下载、比对 SHA256、静默安装。脚本不在 PATH 里，先切到仓库根目录：
 
 ```powershell
-cd C:\path\to\meeting-glossary                                                          # 仓库根
-powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1             # v0.1.7 完整版
+cd <你 clone 或解压出来的仓库目录>
+powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1             # 默认装完整版
 powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -Variant lite
 powershell -ExecutionPolicy Bypass -File scripts\install-meeting-copilot.ps1 -DryRun     # 只下载校验，不装
 ```
@@ -161,6 +181,9 @@ cargo run -p meeting-copilot-desktop --features llm-https
 - 只做会中，不做会后纪要导出。转写全文留在内存里，退出即清空（卡片单独留存，见「功能」）。
 - 安装包没有代码签名，首次运行会被 SmartScreen 拦；自签证书解决不了，要 OV/EV 证书或 Azure Trusted Signing。
 
+<details>
+<summary><strong>技术栈、开发与发版（改代码才需要）</strong></summary>
+
 ## 技术栈
 
 Rust + Tauri 2 桌面壳，React 19 + TypeScript + Vite 前端，SQLite 存储，31 个 IPC 命令。
@@ -188,13 +211,15 @@ README 里的动图和截图不是手工截的：`bash scripts/readme-capture/re
 
 改动前请确认能力状态与 `docs/progress/` 里的记录一致。没做完的写没做完，别在文档里提前宣布。
 
+</details>
+
 ## 文档
 
 完整索引见 [docs/README.md](docs/README.md)，常用的几个：
 
 | 文档 | 内容 |
 |---|---|
-| [DOWNLOAD.md](DOWNLOAD.md) | 下载、编译、首次配置 |
+| [DOWNLOAD.md](DOWNLOAD.md) | 下载、编译、首次配置；[常见问题](DOWNLOAD.md#7-常见问题)也在这里 |
 | [docs/ABOUT.md](docs/ABOUT.md) | 项目简介与能力边界 |
 | [docs/dsh-plugin.md](docs/dsh-plugin.md) | DSH 本地插件桥：端点、安全边界与验证记录 |
 | [docs/meeting-minutes.md](docs/meeting-minutes.md) | 用 DSH 把会议转写整理成纪要：口令、骨架、能力边界 |
