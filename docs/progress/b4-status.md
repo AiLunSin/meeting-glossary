@@ -3677,3 +3677,32 @@ $md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   #
 §78.5 与 §78.7 里相应两句已就地加上「见 §78.8」的更正指针，原句保留。
 
 **教训**：笼统的「工作区不入库」会顺手带走判定依据。区分标准不是「是不是过程产物」，而是**离开它还能不能判定**——验收条款、需求矩阵属于后者，设计稿与任务清单属于前者。
+## §79. v0.1.8 发布与下载包实测（2026-12-02）
+
+### §79.1 发版内容
+
+本次只有文档与版本号变化，没有功能改动：
+
+| 项 | 内容 |
+|---|---|
+| README | 首屏加下载入口与「三步装好」；开发/发版内容折进 `<details>` |
+| DOWNLOAD | 修掉安装脚本示例与说明文字粘连的排版错误，补 Git Bash 提示 |
+| 版本号 | 11 个文件从 0.1.7 升到 0.1.8（workspace、5 个 crate 内部依赖、Cargo.lock、前端 package/lock、tauri.conf、安装脚本默认版本） |
+
+### §79.2 构建与发布
+
+- tag `v0.1.8`，提交 `3cd264e`；`release` 工作流 run `46842319506` 成功
+- 产物：`MeetingCopilot-0.1.8-full-x64-setup.exe`（63,473,257 B）、`MeetingCopilot-0.1.8-lite-x64-setup.exe`（5,174,187 B）、`SHA256SUMS.txt`
+- 草稿已发布为正式 Release：https://github.com/AiLunSin/meeting-glossary/releases/tag/v0.1.8 （2026-12-02T08:42:30Z），`/releases/latest` 已指向 0.1.8
+
+### §79.3 下载包实测
+
+| 检查 | 结果 |
+|---|---|
+| 两个包的 SHA256 | 与 `SHA256SUMS.txt` 全部一致 |
+| 完整版文件属性 | ProductVersion / FileVersion 均为 0.1.8 |
+| 静默安装（本机） | 成功；安装目录 `%LOCALAPPDATA%\Meeting Copilot`，注册表卸载项只有 0.1.8 一项 |
+| 启动检查 | 进程响应正常，窗口标题「会议副驾 Meeting Copilot」，工作页正常渲染 |
+| 清理 | 测试进程已关闭，下载的测试包与截图已删除 |
+
+**边界**：只验证了安装、启动与界面渲染，没有跑真实会议音频；转写质量与 AI 链路沿用 §70~§77 的既有结论，不因本次发版改变。
