@@ -3693,7 +3693,7 @@ $md  = "$env:USERPROFILE\Desktop\minddata\会议纪要\2026-11-29 周会.md"   #
 
 - tag `v0.1.8`，提交 `3cd264e`；`release` 工作流 run `46842319506` 成功
 - 产物：`MeetingCopilot-0.1.8-full-x64-setup.exe`（63,473,257 B）、`MeetingCopilot-0.1.8-lite-x64-setup.exe`（5,174,187 B）、`SHA256SUMS.txt`
-- 草稿已发布为正式 Release：https://github.com/AiLunSin/meeting-glossary/releases/tag/v0.1.8 （2026-12-02T08:42:30Z），`/releases/latest` 已指向 0.1.8
+- 草稿已发布为正式 Release：tag `v0.1.8`（2026-12-02T08:42:30Z），`/releases/latest` 已指向 0.1.8
 
 ### §79.3 下载包实测
 
