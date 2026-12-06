@@ -548,6 +548,6 @@ Get-FileHash .\MeetingCopilot-vX.Y.Z-full-x64-setup.exe -Algorithm SHA256
 - 腾讯会议、飞书窗口当前读不到可用字幕文本，"字幕文本通道"通常显示降级；实时转写请使用系统音频通道。
 - AI 释义、AI 提醒依赖 DeepSeek 接口；联网查依赖博查或 Tavily；真实效果会受 Key、余额、网络和服务质量影响。
 - 这是开发预览版，"产品级真实会议可用"尚未验收；请先在小范围、非关键会议中试用。
-- 许可证为 MIT OR Apache-2.0；问题可以在 GitHub Issues 反馈：
+- 许可证为 MIT；问题可以在 GitHub Issues 反馈：
 
 https://github.com/AiLunSin/meeting-glossary/issues

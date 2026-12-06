@@ -6,7 +6,7 @@ Windows 10/11 · 实时转写在你自己的电脑上跑 · 只有你点的那�
 
 <p>
   <a href="https://github.com/AiLunSin/meeting-glossary/actions/workflows/ci.yml"><img src="https://github.com/AiLunSin/meeting-glossary/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License">
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License">
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6" alt="Platform">
   <img src="https://img.shields.io/badge/rust-1.89%2B-000000" alt="Rust">
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB" alt="Tauri">
@@ -230,6 +230,6 @@ README 里的动图和截图不是手工截的：`bash scripts/readme-capture/re
 
 ## 许可证
 
-MIT 或 Apache-2.0，任选其一：[LICENSE-MIT](LICENSE-MIT) / [LICENSE-APACHE](LICENSE-APACHE)。
+MIT，见 [LICENSE](LICENSE)。
 
 除非另有说明，提交进本项目的贡献按上述双许可授权。

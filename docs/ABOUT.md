@@ -48,4 +48,4 @@
 
 - 功能与使用：[README](../README.md)
 - 需求规格：[spec.md](sdd/spec.md)；技术方案：[design.md](sdd/design.md)；任务清单：[tasks.md](sdd/tasks.md)
-- 许可证：[MIT](../LICENSE-MIT) / [Apache-2.0](../LICENSE-APACHE)
+- 许可证：[MIT](../LICENSE)
