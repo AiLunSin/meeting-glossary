@@ -802,7 +802,9 @@ body {
 
 .transcript-line {
   margin: 0 0 10px;
-  max-width: 82ch;
+  /* 转写正文占满整块可用宽度；不再按 82ch 收窄而留下右侧空白。 */
+  max-width: none;
+  overflow-wrap: anywhere;
 }
 
 .transcript-line:last-child {

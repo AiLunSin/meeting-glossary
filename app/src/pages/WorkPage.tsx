@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import { useEffect, useRef, type JSX } from "react";
 
 import { CardDetail } from "../cards/CardDetail";
 import { KeywordCard } from "../cards/KeywordCard";
@@ -134,6 +134,19 @@ function CardsRail({ wb }: WorkPageProps): JSX.Element {
 }
 
 export function WorkPage({ wb }: WorkPageProps): JSX.Element {
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  // 是否贴底：只有用户本来就停在底部时才自动跟随，向上翻看历史时不打扰。
+  const stickToBottom = useRef(true);
+
+  // 转写持续追加时自动下滑到最新一句。
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (el === null || !stickToBottom.current) {
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
+  }, [wb.lines]);
+
   return (
     <div className="work">
       <StatusRail wb={wb} />
@@ -170,6 +183,12 @@ export function WorkPage({ wb }: WorkPageProps): JSX.Element {
             role="textbox"
             aria-readonly="true"
             aria-label="实时转写全文"
+            ref={bodyRef}
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              stickToBottom.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}
             onMouseUp={(event) => {
               wb.captureSelection(event.currentTarget);
             }}
