@@ -1039,23 +1039,24 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 20px 22px 34px;
+  padding: 14px 16px 22px;
 }
 
 .settings-inner {
-  max-width: 1120px;
+  max-width: 980px;
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  align-items: start;
+  gap: 10px;
 }
 
 .page-head {
   grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  padding: 2px 2px 4px;
+  gap: 8px;
+  padding: 0 0 2px;
 }
 
 .page-title {
@@ -1074,8 +1075,8 @@ body {
 .settings-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 16px 18px 17px;
+  gap: 6px;
+  padding: 12px 14px 13px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -1153,7 +1154,7 @@ body {
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
 .settings-section h3 {
@@ -1180,14 +1181,32 @@ body {
 /* 双列卡内部：左列输入、右列只读事实与动作，避免整卡右半边空着 */
 .settings-grid-wide {
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: 24px;
+  gap: 16px;
   align-items: start;
 }
 
 .fact-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 32px;
+  gap: 6px 18px;
+}
+
+/* 语言与翻译：源/目标语言并排，标签在上，避免整卡右半边空着 */
+.language-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.language-row .field-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.language-row select {
+  width: 100%;
 }
 
 .fact-row > div {
@@ -1389,4 +1408,206 @@ body {
   .panel-sub {
     max-width: 34ch;
   }
+}
+/* ===== 透明字幕悬浮窗（独立 webview，见 SubtitleOverlay.tsx） ===== */
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subtitle-error {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(220, 80, 80, 0.12);
+  color: #b42318;
+  font-size: 12.5px;
+}
+
+html.subtitle-mode,
+html.subtitle-mode body,
+html.subtitle-mode #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+.subtitle-shell {
+  position: relative;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border-radius: 14px;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  cursor: grab;
+  user-select: none;
+  font-weight: 600;
+}
+
+.subtitle-shell:active {
+  cursor: grabbing;
+}
+
+.subtitle-text {
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  text-align: center;
+}
+
+.subtitle-line {
+  margin: 0;
+  line-height: 1.3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.subtitle-line + .subtitle-line {
+  margin-top: 2px;
+  opacity: 0.72;
+  font-size: 0.86em;
+}
+
+.subtitle-idle {
+  opacity: 0.55;
+  font-size: 0.75em;
+  font-weight: 400;
+}
+
+.subtitle-tools {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.subtitle-shell:hover .subtitle-tools {
+  opacity: 1;
+}
+
+.subtitle-tools button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: rgba(20, 22, 28, 0.72);
+  color: #f2f4f8;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.subtitle-tools button:hover {
+  background: rgba(50, 56, 70, 0.92);
+}
+
+.subtitle-settings {
+  position: absolute;
+  top: 36px;
+  right: 8px;
+  width: 236px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(18, 20, 26, 0.94);
+  color: #e8ebf2;
+  font-size: 12px;
+  font-weight: 400;
+  text-shadow: none;
+  display: grid;
+  gap: 10px;
+  cursor: default;
+}
+
+.subtitle-settings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subtitle-settings label > span:first-child {
+  width: 32px;
+  flex: none;
+  color: #aab2c4;
+}
+
+.subtitle-settings input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.subtitle-value {
+  width: 32px;
+  flex: none;
+  text-align: right;
+  color: #cfd5e2;
+}
+
+.subtitle-settings .subtitle-check {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.transcript-item {
+  margin: 0 0 10px;
+}
+
+.transcript-item .transcript-line {
+  margin: 0;
+}
+
+.transcript-translation {
+  margin: 2px 0 0;
+  font-size: 0.85em;
+  line-height: 1.4;
+  color: #6b7280;
+}
+
+.subtitle-translation {
+  margin: 2px 0 0;
+  font-size: 0.62em;
+  line-height: 1.25;
+  opacity: 0.82;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.subtitle-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.subtitle-actions button {
+  flex: 1 1 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef1f7;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.subtitle-actions button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.subtitle-hint {
+  margin: 0;
+  color: #8a93a6;
+  font-size: 11px;
 }

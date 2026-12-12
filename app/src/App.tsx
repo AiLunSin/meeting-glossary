@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { t, useLangPrefs } from "./i18n";
 import { SettingsPage } from "./settings/SettingsPage";
 import { WorkPage } from "./pages/WorkPage";
 import { formatElapsed, useWorkbench } from "./state/useWorkbench";
@@ -19,12 +20,13 @@ const PAGE_TABS: readonly { id: Page; text: string }[] = [
  */
 export default function App() {
   const wb = useWorkbench();
+  useLangPrefs();
   const [page, setPage] = useState<Page>("work");
   const [hintOn, setHintOn] = useState(true);
 
   const meetingLabel =
     wb.meeting === null
-      ? "未检测到会议"
+      ? t("未检测到会议")
       : wb.meeting.title === ""
         ? wb.meeting.app
         : `${wb.meeting.app} · ${wb.meeting.title}`;
@@ -51,7 +53,7 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
-          <nav className="seg" aria-label="页面切换">
+          <nav className="seg" aria-label={t("页面切换")}>
             {PAGE_TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -62,7 +64,7 @@ export default function App() {
                   setPage(tab.id);
                 }}
               >
-                {tab.text}
+                {t(tab.text)}
               </button>
             ))}
           </nav>
@@ -74,7 +76,7 @@ export default function App() {
               setHintOn((prev) => !prev);
             }}
           >
-            {hintOn ? "暂停提示" : "恢复提示"}
+            {hintOn ? t("暂停提示") : t("恢复提示")}
           </button>
         </div>
       </header>

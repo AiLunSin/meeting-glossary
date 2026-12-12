@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { invokeCommand } from "../bridge/tauri";
+import { LANG_OPTIONS, t, updateLangPrefs, useLangPrefs } from "../i18n";
 import type {
   AssistConfigDto,
   EndpointChoiceDto,
@@ -80,6 +81,7 @@ export function SettingsPage({ wb }: SettingsPageProps) {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const lang = useLangPrefs();
 
   const load = useCallback(async () => {
     try {
@@ -246,13 +248,13 @@ export function SettingsPage({ wb }: SettingsPageProps) {
     <main className="settings-page" aria-label="设置">
       <div className="settings-inner">
         <header className="page-head">
-          <h1 className="page-title">设置</h1>
-          <p className="page-sub">配置一次，开会时就不用再翻这里</p>
+          <h1 className="page-title">{t("设置")}</h1>
+          <p className="page-sub">{t("配置一次，开会时就不用再翻这里")}</p>
         </header>
 
         <section className="settings-card span-2">
           <div className="card-head">
-            <h2 className="card-title">模型与凭据</h2>
+            <h2 className="card-title">{t("模型与凭据")}</h2>
             <span className="tag">{FORM_STATE_TEXT[snapshot.formState] ?? "未知状态"}</span>
           </div>
 
@@ -376,7 +378,7 @@ export function SettingsPage({ wb }: SettingsPageProps) {
 
         <section className="settings-card">
           <div className="card-head">
-            <h2 className="card-title">界面显示</h2>
+            <h2 className="card-title">{t("界面显示")}</h2>
           </div>
           <div className="seg seg-block" role="group" aria-label="文字显示方式">
             <button
@@ -427,7 +429,87 @@ export function SettingsPage({ wb }: SettingsPageProps) {
 
         <section className="settings-card">
           <div className="card-head">
-            <h2 className="card-title">辅助回复窗口</h2>
+            <h2 className="card-title">{t("语言与翻译")}</h2>
+          </div>
+          <div className="settings-section">
+            <h3>{t("界面语言")}</h3>
+            <div className="seg seg-block" role="group" aria-label={t("界面语言")}>
+              <button
+                className="seg-btn"
+                type="button"
+                aria-pressed={lang.uiLang === "zh"}
+                onClick={() => {
+                  void updateLangPrefs({ uiLang: "zh" });
+                }}
+              >
+                中文
+              </button>
+              <button
+                className="seg-btn"
+                type="button"
+                aria-pressed={lang.uiLang === "en"}
+                onClick={() => {
+                  void updateLangPrefs({ uiLang: "en" });
+                }}
+              >
+                English
+              </button>
+            </div>
+          </div>
+          <div className="settings-section">
+            <label className="checkline">
+              <input
+                type="checkbox"
+                checked={lang.translateEnabled}
+                onChange={(event) => {
+                  void updateLangPrefs({ translateEnabled: event.target.checked });
+                }}
+              />
+              <span>{t("启用实时翻译（走已配置的大模型）")}</span>
+            </label>
+          </div>
+          <div className="language-row">
+            <label className="field field-inline">
+              <span>{t("源语言")}</span>
+              <select
+                className="key-input"
+                value={lang.sourceLang}
+                onChange={(event) => {
+                  void updateLangPrefs({ sourceLang: event.target.value });
+                }}
+              >
+                {LANG_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field field-inline">
+              <span>{t("目标语言")}</span>
+              <select
+                className="key-input"
+                value={lang.targetLang}
+                onChange={(event) => {
+                  void updateLangPrefs({ targetLang: event.target.value });
+                }}
+              >
+                {LANG_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="hint">
+            开启后，转写区与字幕会在原文下显示译文；翻译复用已配置的模型，不会另发整场转写。
+          </p>
+        </section>
+
+        <section className="settings-card span-2">
+          <div className="card-head">
+            <h2 className="card-title">{t("辅助回复窗口")}</h2>
           </div>
           <div className="row-actions">
             <label className="field field-inline">
@@ -467,9 +549,13 @@ export function SettingsPage({ wb }: SettingsPageProps) {
             </button>
           </div>
           <p className="hint">
-            当前：提醒看最近 {assistConfig?.tipLines ?? 5} 句、回应参考最近{" "}
-            {assistConfig?.contextLines ?? 12} 句。提醒只依据最后几句，上下文供&quot;怎么回&quot;参考；
-            越界会夹到 3~10 / 5~20 句。
+            {lang.uiLang === "en"
+              ? `Current: tips use latest ${String(assistConfig?.tipLines ?? 5)} lines, replies reference latest ${String(
+                  assistConfig?.contextLines ?? 12,
+                )} lines. Tips use only the last few lines; out-of-range values clamp to 3-10 / 5-20.`
+              : `当前：提醒看最近 ${String(assistConfig?.tipLines ?? 5)} 句、回应参考最近 ${String(
+                  assistConfig?.contextLines ?? 12,
+                )} 句。提醒只依据最后几句，上下文供"怎么回"参考；越界会夹到 3~10 / 5~20 句。`}
           </p>
           {assistNotice === null ? null : (
             <p className="notice" role="status">

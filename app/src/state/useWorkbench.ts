@@ -114,6 +114,8 @@ export function useWorkbench() {
   const [asrError, setAsrError] = useState("");
   const [asrStats, setAsrStats] = useState("");
   const [autoCards, setAutoCards] = useState(false);
+  const [subtitleOn, setSubtitleOn] = useState(false);
+  const [subtitleError, setSubtitleError] = useState("");
   const [lines, setLines] = useState<TranscriptLineDto[]>([]);
   const [selection, setSelection] = useState("");
   const [explainBusy, setExplainBusy] = useState(false);
@@ -330,6 +332,29 @@ export function useWorkbench() {
     const id = window.setInterval(() => {
       void refreshAsr();
     }, 700);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  // 字幕窗口可能被它自己的关闭按钮关掉；轮询窗口可见性，让主界面按钮跟着回位。
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshSubtitle(): Promise<void> {
+      try {
+        const on = await invokeCommand<boolean>("subtitle_status");
+        if (!cancelled) {
+          setSubtitleOn(on);
+        }
+      } catch {
+        // 查询失败就维持现状
+      }
+    }
+    void refreshSubtitle();
+    const id = window.setInterval(() => {
+      void refreshSubtitle();
+    }, 1500);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -608,6 +633,21 @@ export function useWorkbench() {
     }
   }
 
+  async function toggleSubtitle(): Promise<void> {
+    try {
+      if (subtitleOn) {
+        await invokeCommand("subtitle_close");
+        setSubtitleOn(false);
+      } else {
+        await invokeCommand("subtitle_open");
+        setSubtitleOn(true);
+      }
+      setSubtitleError("");
+    } catch (error) {
+      setSubtitleError(errorMessage(error, "字幕开关失败，请稍后重试。"));
+    }
+  }
+
   async function ingest(): Promise<void> {
     if (ingestBusy || ingestText.trim() === "") {
       return;
@@ -698,6 +738,9 @@ export function useWorkbench() {
     toggleSearchAuto,
     clearCards,
     toggleAsr,
+    subtitleOn,
+    subtitleError,
+    toggleSubtitle,
     ingest,
   };
 }

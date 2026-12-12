@@ -4,6 +4,8 @@
 
 Windows 10/11 · 实时转写在你自己的电脑上跑 · 只有你点的那一下才联网
 
+支持实时转写、**透明悬浮字幕**、**中/英界面切换**与**8 语种实时翻译**。
+
 <p>
   <a href="https://github.com/AiLunSin/meeting-glossary/actions/workflows/ci.yml"><img src="https://github.com/AiLunSin/meeting-glossary/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License">
@@ -71,6 +73,9 @@ Windows 10/11 · 实时转写在你自己的电脑上跑 · 只有你点的那�
 | 功能 | 说明 |
 |---|---|
 | 实时转写 | 系统音频环回 → 16 kHz 单声道 → vosk 流式识别；半句先显示，稳定后才进全文 |
+| 透明悬浮字幕 | 转写旁「字幕」按钮开关独立悬浮窗：无边框透明、可置顶/拖动/调字号与背景；与工作框可独立开关，关掉工作框字幕仍继续 |
+| 界面多语言 | 中/英界面一键切换，选择会保存，下次打开沿用 |
+| 实时翻译 | 复用已配置的模型，支持中、英、日、韩、法、德、西、俄 8 种语言双向翻译；工作框与字幕在原文下显示译文 |
 | 选中查义 | 选中不超过 200 字，点「查意思」；选的是整段话就自动切成概括模式 |
 | 联网查证 | 博查、Tavily 两家预设，只发选中的 80 字以内，默认每小时 20 次 |
 | 关键词卡片 | 关键词、类型、一句话结论、引用条数与置信度；点开只在本地展开 |

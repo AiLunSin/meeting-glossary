@@ -2,7 +2,9 @@ import { useEffect, useRef, type JSX } from "react";
 
 import { CardDetail } from "../cards/CardDetail";
 import { KeywordCard } from "../cards/KeywordCard";
+import { t, useLangPrefs } from "../i18n";
 import type { ChannelState, Workbench } from "../state/useWorkbench";
+import { useLineTranslations } from "../state/useTranslation";
 import { CHANNEL_DETAIL, STATE_TEXT, asrHintText } from "../state/useWorkbench";
 
 interface WorkPageProps {
@@ -134,6 +136,8 @@ function CardsRail({ wb }: WorkPageProps): JSX.Element {
 }
 
 export function WorkPage({ wb }: WorkPageProps): JSX.Element {
+  useLangPrefs();
+  const translations = useLineTranslations(wb.lines);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   // 是否贴底：只有用户本来就停在底部时才自动跟随，向上翻看历史时不打扰。
   const stickToBottom = useRef(true);
@@ -155,22 +159,39 @@ export function WorkPage({ wb }: WorkPageProps): JSX.Element {
         <section className="panel transcript-panel">
           <div className="panel-head">
             <div className="panel-heading">
-              <h2 className="panel-title">实时转写</h2>
+              <h2 className="panel-title">{t("实时转写")}</h2>
               <span className="panel-sub">
                 {asrHintText(wb.asrRunning, wb.asrText)}
                 {wb.asrRunning && wb.asrStats !== "" ? ` · ${wb.asrStats}` : ""}
               </span>
             </div>
-            <button
-              className={wb.asrRunning ? "btn btn-stop" : "btn btn-primary"}
-              type="button"
-              onClick={() => {
-                void wb.toggleAsr();
-              }}
-            >
-              {wb.asrRunning ? "停止转写" : "开始实时转写"}
-            </button>
+            <div className="panel-actions">
+              <button
+                className={wb.subtitleOn ? "btn btn-ghost btn-sm btn-on" : "btn btn-ghost btn-sm"}
+                type="button"
+                aria-pressed={wb.subtitleOn}
+                title={t("透明悬浮字幕")}
+                onClick={() => {
+                  void wb.toggleSubtitle();
+                }}
+              >
+                {wb.subtitleOn ? t("字幕开") : t("字幕")}
+              </button>
+              <button
+                className={wb.asrRunning ? "btn btn-stop" : "btn btn-primary"}
+                type="button"
+                onClick={() => {
+                  void wb.toggleAsr();
+                }}
+              >
+                {wb.asrRunning ? t("停止转写") : t("开始实时转写")}
+              </button>
+            </div>
           </div>
+
+          {wb.subtitleError === "" ? null : (
+            <p className="subtitle-error">{wb.subtitleError}</p>
+          )}
 
           {wb.asrError === "" ? null : (
             <p className="notice notice-error" role="alert">
@@ -195,14 +216,20 @@ export function WorkPage({ wb }: WorkPageProps): JSX.Element {
           >
             {wb.lines.length === 0 ? (
               <p className="empty-hint">
-                还没有转写内容。开始实时转写后，识别到的句子会逐条出现在这里。
+                {t("还没有转写内容。开始实时转写后，识别到的句子会逐条出现在这里。")}
               </p>
             ) : (
-              wb.lines.map((line) => (
-                <p key={line.index} className="transcript-line">
-                  {line.text}
-                </p>
-              ))
+              wb.lines.map((line) => {
+                const translated = translations.get(line.index);
+                return (
+                  <div key={line.index} className="transcript-item">
+                    <p className="transcript-line">{line.text}</p>
+                    {translated === undefined ? null : (
+                      <p className="transcript-translation">{translated}</p>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
 

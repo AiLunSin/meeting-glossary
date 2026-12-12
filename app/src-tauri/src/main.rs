@@ -195,6 +195,13 @@ fn main() {
             app.manage(Arc::new(ipc::ui_prefs::UiPrefsState::new(
                 config_dir.clone(),
             )));
+            app.manage(Arc::new(ipc::subtitle::SubtitlePrefsState::new(
+                config_dir.clone(),
+            )));
+            app.manage(Arc::new(ipc::lang::LangPrefsState::new(
+                config_dir.clone(),
+            )));
+            app.manage(Arc::new(ipc::translate::TranslateState::new()));
             app.manage(build_state(config_dir, presets, cards.clone()));
             // 本地插件桥：只回环、要令牌；启动失败不影响桌面应用。
             plugin_bridge::start(app.handle());
@@ -203,6 +210,19 @@ fn main() {
                 "meeting-copilot desktop bootstrapped"
             );
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // 字幕常驻：用户关工作框时，只要字幕还开着就只隐藏工作框，进程继续跑。
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    if let Some(subtitle) = window.app_handle().get_webview_window("subtitle") {
+                        if subtitle.is_visible().unwrap_or(false) {
+                            api.prevent_close();
+                            let _ = window.hide();
+                        }
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             ipc_version,
@@ -235,7 +255,17 @@ fn main() {
             ipc::assist::assist_config,
             ipc::assist::assist_config_save,
             ipc::ui_prefs::ui_prefs,
-            ipc::ui_prefs::ui_prefs_save
+            ipc::ui_prefs::ui_prefs_save,
+            ipc::subtitle::subtitle_prefs,
+            ipc::subtitle::subtitle_prefs_save,
+            ipc::subtitle::subtitle_open,
+            ipc::subtitle::subtitle_close,
+            ipc::subtitle::subtitle_status,
+            ipc::subtitle::subtitle_start_drag,
+            ipc::subtitle::main_window_show,
+            ipc::lang::lang_prefs,
+            ipc::lang::lang_prefs_save,
+            ipc::translate::translate_text
         ])
         .build(context)
         .expect("failed to build meeting-copilot desktop");

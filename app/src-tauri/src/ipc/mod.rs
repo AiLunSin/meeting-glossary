@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod dto;
 pub mod explain;
 pub mod llm;
+pub mod lang;
 pub mod log;
 pub mod meeting;
 pub mod probe;
@@ -19,7 +20,9 @@ pub mod search;
 pub mod settings;
 pub mod settings_store;
 pub mod state;
+pub mod subtitle;
 pub mod transcript;
+pub mod translate;
 pub mod ui_prefs;
 
 use tauri::State;

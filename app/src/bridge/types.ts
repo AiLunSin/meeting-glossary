@@ -34,6 +34,17 @@ export interface TranscriptLineDto {
   atMs: number;
 }
 
+/** 透明字幕窗口的偏好；与后端 `SubtitlePrefsDto` 一一对应。 */
+export interface SubtitlePrefsDto {
+  fontSize: number;
+  backgroundOpacity: number;
+  alwaysOnTop: boolean;
+  width: number;
+  height: number;
+  x: number | null;
+  y: number | null;
+}
+
 export interface ExplainResultDto {
   text: string;
   explanation: string;
@@ -244,6 +255,16 @@ export const IPC_COMMANDS = [
   "assist_config_save",
   "ui_prefs",
   "ui_prefs_save",
+  "subtitle_prefs",
+  "subtitle_prefs_save",
+  "subtitle_open",
+  "subtitle_close",
+  "subtitle_status",
+  "subtitle_start_drag",
+  "main_window_show",
+  "lang_prefs",
+  "lang_prefs_save",
+  "translate_text",
 ] as const;
 
 export type IpcCommand = (typeof IPC_COMMANDS)[number];
